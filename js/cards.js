@@ -23,6 +23,7 @@ globalThis.EbayCards = (() => {
     .finder-entries.lines .finder-image{display:none}
     .finder-entry img{width:52px;height:52px;object-fit:contain;float:left;margin:0 10px 6px 0;border-radius:5px}
     .finder-entry .field{display:block}.finder-entry .field:first-of-type{font-weight:650}.finder-entries:not(.lines) .field.sort-active,.finder-entries.lines .line-part.sort-active{background:#e5f0e9;border-radius:4px;padding:3px 6px;margin:3px 0;font-weight:650}.finder-entry .estimate{font-style:italic}.finder-entry.out-of-stock{color:#64748b!important}
+    .query-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.query-view{padding:2px 7px;font-size:11px}
     .finder-empty{min-width:0;padding:22px 18px 24px;border:1px solid #cbd8e6;border-radius:12px;background:linear-gradient(150deg,#f3f7fc,#fff 75%);text-align:center;color:#17365d;font:13px/1.5 system-ui;white-space:normal;overflow-wrap:anywhere}
     .finder-empty-art{display:block;width:200px;max-width:100%;height:auto;margin:0 auto 10px}.finder-empty-kicker{display:block;font-size:10px;letter-spacing:.1em;font-weight:700;color:#6a7789}.finder-empty h3{margin:8px 0;font-size:18px;line-height:1.3;color:#17365d}.finder-empty p{max-width:360px;margin:9px auto}.finder-empty .finder-empty-hint{font-size:12px;color:#617086;margin-top:14px}
     .finder-info:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
@@ -33,7 +34,7 @@ globalThis.EbayCards = (() => {
     .listing-content{display:block;color:inherit!important;text-decoration:none!important}
     .listing-content:focus-visible{outline:3px solid #2563eb}
     .listing-cache-actions{display:flex;flex-wrap:wrap;align-items:center;gap:5px;clear:both;margin-top:6px}
-    .finder-hidden{padding:8px 9px}.finder-hidden summary{cursor:pointer;font-weight:600}
+    .finder-hidden,.finder-unrecognised,.finder-auctions{padding:8px 9px}.finder-hidden summary,.finder-unrecognised summary,.finder-auctions summary{cursor:pointer;font-weight:600}
     .hidden-help{font:11px/1.4 system-ui;color:#64748b;margin:6px 0}
     .hidden-until{display:block;font:11px/1.4 system-ui;color:#64748b;white-space:normal}
     .hide-duration{font:11px/1.4 system-ui;max-width:85px;padding:2px;border:1px solid #aab7c7;border-radius:4px;background:#fff;color:#17365d}
@@ -53,7 +54,7 @@ globalThis.EbayCards = (() => {
     .photos-only>.finder-entry .field,.photos-only>.finder-entry .line-label,.photos-only>.finder-entry .listing-cache-actions,.photos-only>.finder-entry .hidden-until{display:none!important}
     .photos-only>.finder-entry>.photo-info{position:absolute;display:inline-flex;align-items:center;justify-content:center;top:5px;right:5px;width:24px;height:24px;padding:0;border:1px solid #355779;border-radius:50%;background:#fffffff2;color:#17365d;font:18px/1 system-ui;cursor:help;box-shadow:0 1px 4px #0002}
     .photos-only>.finder-entry::after{display:none}
-    .photos-only>.finder-virtual-spacer{grid-column:1/-1}
+    .photos-only>.finder-virtual-spacer,.photos-only>.finder-empty{grid-column:1/-1}
     .finder-photo-details{box-sizing:border-box;position:fixed;inset:auto;margin:0;width:380px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:10px;border:1px solid #aab7c7;border-radius:10px;background:white;color:#18212f;box-shadow:0 6px 24px #17365d44;overflow:auto;overscroll-behavior:contain;font:13px/1.5 system-ui}
     .photo-details-close{display:block;margin:0 0 8px auto;padding:4px 9px;border:1px solid #aab7c7;border-radius:5px;background:#f4f7fb;color:#17365d;font:12px system-ui;cursor:pointer}
     .finder-entry::after{content:'';display:block;clear:both}.finder-entries.lines{gap:2px;padding:6px 8px}.finder-entries.lines .finder-entry{min-height:0;padding:3px 0;border:0;border-radius:0;background:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}.finder-entries.lines a.finder-entry{color:#174b83!important;text-decoration:underline!important;text-underline-offset:2px}.finder-entries.lines a.finder-entry:hover{background:transparent;color:#0f3158!important}.finder-entry .line-label{display:none}.finder-entries.lines .field{display:none}.finder-entries.lines .line-label{display:inline;font-weight:400}.finder-entries.lines img{display:none}.finder-entries.lines .finder-entry::after{display:none}
@@ -90,6 +91,10 @@ globalThis.EbayCards = (() => {
   }
   let tooltipId = 0;
   let activeTooltip;
+  function searchHelp(button) {
+    button.dataset.tooltipToggle='true';
+    bindTooltip(button,'Supports AND / OR / NOT logic, brackets, double quotation marks for phrases, and % wildcard searches.');
+  }
   function tooltip(target,content) {
     const icon=document.createElement('span');
     icon.className='finder-info';icon.textContent='i';icon.dataset.tooltipToggle='true';
@@ -293,7 +298,13 @@ globalThis.EbayCards = (() => {
     root.querySelector('.finder-results').append(unavailable);
 
     function showDisplay(value) {
-      for (const list of [entries, unavailableEntries,...root.querySelectorAll('.finder-hidden .finder-entries')]) {
+      value=['lines','tiles','photos'].includes(value) ? value : defaultDisplay;
+      currentDisplay=value;
+      const labels={lines:'List',tiles:'Tiles',photos:'Photos'};
+      const next=displayOrder[(displayOrder.indexOf(value)+1)%displayOrder.length];
+      viewButton.setAttribute('aria-label',`View: ${labels[value]}. Switch to ${labels[next]}`);
+      viewButton.setAttribute('title',`View: ${labels[value]}. Switch to ${labels[next]}`);
+      for (const list of [entries, unavailableEntries,...root.querySelectorAll('.finder-hidden .finder-entries, .finder-unrecognised .finder-entries, .finder-auctions .finder-entries')]) {
         list.classList.toggle('lines', value === 'lines');
         list.classList.toggle('photos-only',value==='photos');
       }
@@ -301,7 +312,17 @@ globalThis.EbayCards = (() => {
     const listingPage=globalThis.location?.pathname.startsWith('/itm/');
     const defaultDisplay=listingPage ? 'tiles' : 'photos';
     const displayKey = `finder:${listingPage ? 'listing' : 'results'}:display`;
+    const displayOrder=['lines','tiles','photos'];
+    let currentDisplay=defaultDisplay;
+    const viewButton=root.querySelector('.query-view');
     let displayChanged = false;
+    viewButton.addEventListener('click',()=>{
+      displayChanged=true;
+      const next=displayOrder[(displayOrder.indexOf(currentDisplay)+1)%displayOrder.length];
+      showDisplay(next);
+      EbayRuntime.local.set({[displayKey]:next}).catch(EbayRuntime.report);
+    });
+    showDisplay(currentDisplay);
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes[displayKey]) {
         displayChanged = true;
@@ -369,6 +390,9 @@ globalThis.EbayCards = (() => {
     function field(label,value,tooltip,estimate=false){if(!value)return;const span=document.createElement('span');span.className='field'+(estimate?' estimate':'');span.dataset.sortField=({'Listing':'title','Variant':'label','Individual purchase':'total','Bulk purchase*':'spool'})[label]||'';if(row.singleItem&&label==='Listing')span.dataset.sortAlias='label';span.textContent=`${label}: ${value}`;fields.push(span.textContent+(tooltip&&tooltip!==span.textContent?`\n${tooltip}`:''));if(tooltip)EbayCards.tooltip(span,tooltip);item.append(span);}
     if(search||row.singleItem)field('Listing',row.title||row.label);
     if(!row.singleItem)field('Variant',row.label);
+    if(row.isAuction)field('Sale type','Auction — current bid; final price may change');
+    const ambiguousTypes=EbayVariants.ambiguousFilamentTypes?.(row) || [];
+    if(ambiguousTypes.length)field('Material','Not recognised types',`No variant choices are available. The title names ${ambiguousTypes.join(', ')}, so the actual filament type cannot be identified reliably.`);
     field('Individual purchase',EbayVariants.displayTotal(row,format),EbayVariants.priceTooltip(row));
     const coupon=EbayVariants.totalEstimate(row).coupon;if(coupon)field(coupon.source==='subtitle' ? 'Advertised coupon' : 'Coupon',`−${EbayVariants.couponLabel(coupon)}`,EbayVariants.priceTooltip(row));
     field('Bulk purchase*',EbayVariants.displaySpool(row,format),EbayVariants.spoolTooltip(row,EbayVariants.spoolEstimate(row)),true);
@@ -458,5 +482,5 @@ globalThis.EbayCards = (() => {
     root.querySelector('.finder-toggle').setAttribute('aria-expanded', String(expanded));
   }
 
-  return {closeTooltip:()=>{activeTooltip?.();closePhotoPanel();},emptyState, controls, entry, updateHidden, showEntries, setFiltersExpanded, tooltip, updateAverage};
+  return {closeTooltip:()=>{activeTooltip?.();closePhotoPanel();},emptyState, controls, entry, updateHidden, showEntries, setFiltersExpanded, tooltip, searchHelp, updateAverage};
 })();
