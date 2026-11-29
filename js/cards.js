@@ -284,6 +284,14 @@ globalThis.EbayCards = (() => {
       EbayRuntime.sendMessage({type:'open-finder-guide'}).catch(EbayRuntime.report);
     });
     toggleRow.append(settings, guide, toggle);
+    if (globalThis.EbayTutorial) {
+      const tutorial = document.createElement('button');
+      tutorial.type = 'button';
+      tutorial.className = 'finder-tutorial finder-button';
+      tutorial.textContent = 'Tutorial';
+      tutorial.addEventListener('click', () => EbayTutorial.start(root, tutorial));
+      toggleRow.append(tutorial);
+    }
     toolbar.before(toggleRow);
 
     const entries = root.querySelector('.finder-entries');

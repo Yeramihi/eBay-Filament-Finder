@@ -33,7 +33,7 @@ test('release pages link only to bundled images and valid local anchors',()=>{
     for(const [,path] of html.matchAll(/(?:src|href)="(\.\.\/[^"#]+)"/g))assert.ok(fs.existsSync(`${__dirname}/../html/${path}`),path);
     const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));
     for(const [,id] of html.matchAll(/href="#([^"]+)"/g))assert.ok(ids.has(id),`${page}: ${id}`);
-    assert.ok(!/<script|onerror=|onclick=/i.test(html),'documentation is static and bundled');
+    assert.ok(!/<script(?! src="\.\.\/js\/guide\.js" defer><\/script>)|onerror=|onclick=/i.test(html),'documentation uses only its bundled external script');
   }
 });
 test('guide covers current modes, cache, separate views, coupons and full-data filtering',()=>{
@@ -60,4 +60,39 @@ test('all bundled page titles and release documentation match the manifest versi
   const guide=fs.readFileSync(`${__dirname}/../html/guide.html`,'utf8');
   assert.ok(!guide.includes('There is no initial automatic scan'));
   assert.ok(!guide.includes('Matching ignores case and uses text fragments'));
+});
+
+test('guide search handles collapsed content, literal input, clearing and current-section navigation',()=>{
+  class Element {
+    constructor(text=''){this.textContent=text;this.children=[];this.attributes={};this.events={};this.top=0;}
+    addEventListener(name,fn){this.events[name]=fn;}
+    append(child){this.children.push(child);}
+    replaceChildren(){this.children=[];}
+    setAttribute(name,value){this.attributes[name]=value;}
+    getAttribute(name){return this.attributes[name];}
+    removeAttribute(name){delete this.attributes[name];}
+    getBoundingClientRect(){return {top:this.top,height:70};}
+    focus(){this.focused=true;}
+    querySelector(){return new Element(this.title);}
+    querySelectorAll(){return this.panels||[];}
+  }
+  const input=new Element(),results=new Element(),status=new Element();
+  const panel=new Element('Coupon saving cap');
+  const first=new Element('Prices Coupon saving cap'),second=new Element('Scanning visible tabs');
+  Object.assign(first,{id:'prices',title:'Prices',top:100,panels:[panel]});
+  Object.assign(second,{id:'modes',title:'Scanning',top:700});
+  const links=[first,second].map(section=>{const link=new Element();link.attributes.href='#'+section.id;return link;});
+  const document={getElementById:id=>({'guide-search':input,'guide-search-results':results,'guide-search-status':status}[id]),
+    querySelectorAll:selector=>selector.startsWith('main')?[first,second]:links,
+    querySelector:()=>new Element(),createElement:()=>new Element(),addEventListener(){},documentElement:{scrollHeight:2000}};
+  const window={scrollY:0,innerHeight:600,events:{},addEventListener(name,fn){this.events[name]=fn;},requestAnimationFrame(fn){this.frame=fn;}};
+  vm.runInNewContext(fs.readFileSync(`${__dirname}/../js/guide.js`,'utf8'),{document,window});
+  input.value='COUPON cap';input.events.input();
+  assert.equal(results.children.length,1);assert.equal(results.children[0].children[0].href,'#prices');
+  results.children[0].children[0].events.click();assert.equal(panel.open,true);assert.equal(first.focused,true);
+  input.value='<img onerror=alert(1)>';input.events.input();assert.equal(results.children.length,0);assert.match(status.textContent,/No matching/);
+  input.value='  ';input.events.input();assert.equal(results.hidden,true);assert.equal(status.textContent,'');
+  first.top=-100;window.scrollY=200;window.events.scroll();window.frame();assert.equal(links[0].attributes['aria-current'],'location');
+  second.top=80;window.events.scroll();window.frame();assert.equal(links[1].attributes['aria-current'],'location');assert.equal(links[0].attributes['aria-current'],undefined);
+  second.top=300;window.scrollY=1400;window.events.scroll();window.frame();assert.equal(links[1].attributes['aria-current'],'location');
 });

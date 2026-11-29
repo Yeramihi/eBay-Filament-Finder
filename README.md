@@ -1,8 +1,8 @@
-# eBay Filament Finder 1.5.5
+# eBay Filament Finder 1.6
 
 Chrome extension for finding filament variants and comparing listing prices on eBay UK and US.
 
-Version 1.5.5 is prepared on `work/1.5.5`. Its manifest, bundled User Guide and What’s New page use the same release version. Previous release notes and tagged history are retained as historical records.
+Version 1.6 is developed on `work/1.6`, based on the complete 1.5.5 release. It adds guide search, navigation highlighting, a practical buying walkthrough and an interactive Tutorial on eBay search and listing pages. Version 1.5.5 remains the released baseline on `main`.
 
 ## Main features
 
@@ -21,8 +21,8 @@ Version 1.5.5 is prepared on `work/1.5.5`. Its manifest, bundled User Guide and 
 
 ## User documentation
 
-- `html/guide.html`: complete 1.5.5 guide, search examples, controls, defaults and troubleshooting.
-- `html/whats-new.html`: 1.5.5 release overview.
+- `html/guide.html`: complete 1.6 guide, search examples, controls, defaults and troubleshooting.
+- `html/whats-new.html`: 1.6 release overview.
 - `WHATS-NEW-1.5.5.txt`: plain-text release notes for submission.
 
 The guide preserves real screenshots captured on 12 November 2026 and labels their capture date. Some controls in those images predate 1.5.5; the guide text documents the current behaviour.

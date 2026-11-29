@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "eBay Filament finder",
-  "version": "1.5.5",
+  "version": "1.6",
   "description": "Find in-stock filament variants across eBay search results and compare listing variations.",
   "content_scripts": [
     {
@@ -24,6 +24,7 @@
         "js/variants.js",
         "js/dock.js",
         "js/settings.js",
+        "js/tutorial.js",
         "js/cards.js",
         "js/listing-data.js",
         "js/content.js"
@@ -39,6 +40,7 @@
         "js/variants.js",
         "js/dock.js",
         "js/settings.js",
+        "js/tutorial.js",
         "js/cards.js",
         "js/search-bridge.js",
         "js/search-view.js",
@@ -62,7 +64,7 @@
     "contextMenus"
   ],
   "action": {
-    "default_title": "eBay Filament finder 1.5.5",
+    "default_title": "eBay Filament finder 1.6",
     "default_icon": {
       "16": "images/icons/icon-16.png",
       "32": "images/icons/icon-32.png",
