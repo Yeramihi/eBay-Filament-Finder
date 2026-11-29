@@ -1,74 +1,62 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>What’s new in 1.4 · eBay Filament finder</title><link rel="icon" href="../images/icons/icon-32.png"><link rel="stylesheet" href="../css/whats-new.css"></head><body><header class="brand wrap"><a href="#main" class="brand-name"><img src="../images/icons/icon-48.png" width="36" height="36" alt="">eBay Filament finder</a><span class="release-tag">RELEASE NOTES <span>1.4</span></span></header>
-<main id="main" class="wrap"><section class="hero"><div><p class="eyebrow">WHAT’S NEW IN VERSION 1.4</p>
-<h1>Keep your finds.<br><span>Browse with less waiting.</span></h1>
-<p class="intro">Persistent saved results, flexible scanning, a new photo grid and a lighter interface for large collections.</p>
-<a class="jump-link" href="guide.html">Open the complete user guide →</a></div>
-<figure class=""><a href="../images/guide/search-photos.jpg" target="_blank" rel="noopener noreferrer"><img src="../images/guide/search-photos.jpg" alt="Photos only: actual sorted, filtered results from the finder." loading="lazy"></a><figcaption>Photos only: actual sorted, filtered results from the finder. Click to open the complete screenshot.</figcaption>
-</figure>
-</section>
-<section class="performance-feature" id="performance"><p class="eyebrow">PERFORMANCE / THE BIG CHANGE</p>
-<h2>All your data. A much smaller screenful of work.</h2>
-<p>Previously, a large saved collection could leave the finder waiting while thousands of entries were prepared and drawn. Version 1.4 loads saved listings in small asynchronous batches and draws roughly two screenfuls of search results at a time. Scrolling replaces off-screen tiles instead of keeping the entire collection on the page.</p>
-<div class="performance-steps"><article><strong>Read in batches</strong><p>Cache loading shows progress and yields between batches.</p>
-</article>
-<article><strong>Search everything loaded</strong><p>Filters and sorting use the full in-memory dataset, with short pauses for the browser to respond.</p>
-</article>
-<article><strong>Draw what is nearby</strong><p>Tiles, lines and photo grids render a small window. Closed sections defer their entries.</p>
-</article>
-</div>
-<p><strong>If five tiles fit, roughly ten are drawn—not thousands.</strong> Your filter still searches all loaded variants. Cache reuse, deduplication and smaller saved search snapshots further reduce repeated requests and data copying.</p>
-<p class="performance-limit">The exact improvement depends on your device and collection. Cache reading and in-memory data still take time and space; this is not a fixed speed-up or memory benchmark.</p>
-</section>
-<section class="changes"><div class="section-heading"><h2>Everything else in 1.4</h2><p>New-install defaults: Mixed scanning, one-month cache retention, Photos only search results and Tiles on listing pages. Filter inputs start empty, without example prompts. Existing saved preferences are preserved.</p>
-</div>
-<div class="feature-grid"><article class="feature"><span class="feature-number">01 / SAVED RESULTS</span><h3>Pick up where you left off.</h3>
-<p>Persistent local listing data survives browser restarts. Cached ages are explicit; eligible saved entries load automatically and are skipped during scans. Choose 1 day, 1 week, 1 month or Never dropped.</p>
-</article>
-<article class="feature"><span class="feature-number">02 / YOUR WHOLE COLLECTION</span><h3>Search the cache you already built.</h3>
-<p>Enable Always show all cached data to see every unexpired saved listing for the current eBay marketplace, without revisiting dozens of results pages or starting an active scan.</p>
-</article>
-<article class="feature"><span class="feature-number">03 / SCAN MODES</span><h3>Choose Background, Visible tabs or Mixed.</h3>
-<p>Visible tabs reuses one foreground tab. Mixed starts with your parallel background count, pauses new requests after an error, recovers failed listings serially in that tab, then resumes background work. Retry, Skip, Stop and persistent Escape notices keep you in control.</p>
-</article>
-<article class="feature"><span class="feature-number">04 / BROWSING</span><h3>Keep adding results as you browse.</h3>
-<p>After your first Scan, client-side pagination extends or resumes the queue, without repeating handled listing IDs. Previous/Next controls show the current page. Stop pauses automatic work; navigation never starts the initial scan for you.</p>
-</article>
-<article class="feature"><span class="feature-number">05 / LAYOUT</span><h3>Tiles, lines or a wall of photos.</h3>
-<p>Photos only is a responsive sorted grid with full details under each corner ⓘ, including nested calculation tooltips. Listing and search pages remember their own view and sort settings. Sort by stays visible with A–Z/Z–A and Low–High/High–Low labels.</p>
-</article>
-<article class="feature"><span class="feature-number">06 / PRICING</span><h3>Clearer names and better promotion estimates.</h3>
-<p>Individual purchase, Bulk purchase and Mixed bulk average include recognised coupons and applicable saving caps. Parsing supports fixed vouchers, multi-buy tiers, coded promotion banners and advertised subtitle codes. Caps and fixed vouchers apply once per order; conditional offers remain clearly labelled.</p>
-</article>
-<article class="feature"><span class="feature-number">07 / FRESH DATA</span><h3>Know when saved prices changed.</h3>
-<p>Opening a listing refreshes its saved variants. Price changes on the opened variant get a persistent banner; other changes get a concise sidebar count. Green means lower, red higher and black mixed changes. Idle search tabs reload updated cache data when activated.</p>
-</article>
-<article class="feature"><span class="feature-number">08 / CLEANUP</span><h3>Keep the useful listings.</h3>
-<p>Refresh or clear one whole listing’s cache. Hide a listing for a day, week or month and unhide it from the collapsed Hidden section. Confirmed missing eBay pages are removed and remembered so ghost results are skipped; Settings can clear all remembered missing IDs.</p>
-</article>
-<article class="feature"><span class="feature-number">09 / STORAGE</span><h3>See and manage your local storage.</h3>
-<p>Settings shows live local-storage usage and Purge all cache. Expanded local-storage permission supports larger collections. Purging preserves preferences, hidden choices and remembered missing IDs.</p>
-</article>
-<article class="feature"><span class="feature-number">10 / SIDEBAR</span><h3>A finder that behaves while you browse.</h3>
-<p>Whole-word title detection opens it for filament. Open panels stay open across results updates. Resize eBay places the finder beside the page instead of over it, while the collapsed rail always keeps its space. Search filters stay under your control.</p>
-</article>
-<article class="feature"><span class="feature-number">11 / RELIABILITY</span><h3>Smoother reloads and safer photos.</h3>
-<p>Old page tasks stop cleanly when the extension connection changes. Search snapshots are smaller. Photos keep a placeholder until their own image loads, and the grid updates correctly when the same visible rows reshuffle.</p>
-</article>
-<article class="feature"><span class="feature-number">12 / HELP</span><h3>A complete guide inside the extension.</h3>
-<p>The guide now covers every setting and control, all 16 sorting choices, scanning modes, cache management, price calculations and every view, with real current screenshots. Open it from the sidebar or the icon’s right-click menu.</p>
-</article>
-</div>
-</section>
-<section class="release-gallery"><h2>Look closer.</h2>
-<div class="release-images"><figure class=""><a href="../images/guide/settings-all.jpg" target="_blank" rel="noopener noreferrer"><img src="../images/guide/settings-all.jpg" alt="Settings: separate view choices, scanning, retention and storage. The screenshot shows user-selected preferences." loading="lazy"></a><figcaption>Settings: separate view choices, scanning, retention and storage. The screenshot shows user-selected preferences. Click to open the complete screenshot.</figcaption>
-</figure>
-<figure class=""><a href="../images/guide/photo-nested.jpg" target="_blank" rel="noopener noreferrer"><img src="../images/guide/photo-nested.jpg" alt="Open the photo’s ⓘ, then a price ⓘ for the calculation inside it." loading="lazy"></a><figcaption>Open the photo’s ⓘ, then a price ⓘ for the calculation inside it. Click to open the complete screenshot.</figcaption>
-</figure>
-</div>
-</section>
-<aside class="estimate-note"><span class="note-symbol" aria-hidden="true">*</span><div><h2>Read the calculation, then check the deal.</h2>
-<p>Cached results are not live prices or stock. Bulk and mixed-average estimates depend on supported offers, quantities, coupon eligibility, limits and known postage. Check the listing and final checkout total before buying.</p>
-<p><a href="guide.html#prices">Read the complete price explanations →</a></p>
-</div>
-</aside><footer><span>eBay Filament finder <strong>1.4</strong> · Screenshots: 12 November 2026</span><span>Close this tab to return to browsing.</span></footer>
-</main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>What’s new in 1.5.5 · eBay Filament finder</title>
+<link rel="icon" href="../images/icons/icon-32.png">
+<link rel="stylesheet" href="../css/whats-new.css">
+</head>
+<body>
+<header class="brand wrap">
+  <a href="#main" class="brand-name"><img src="../images/icons/icon-48.png" width="36" height="36" alt="">eBay Filament finder</a>
+  <span class="release-tag">RELEASE NOTES <span>1.5.5</span></span>
+</header>
+<main id="main" class="wrap">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">WHAT’S NEW IN VERSION 1.5.5</p>
+      <h1>Find the right filament.<br><span>Filter with more control.</span></h1>
+      <p class="intro">Smarter search, automatic scanning, clearer result groups and faster access to your favourite view. This release brings together the latest filtering, scanning and browsing improvements.</p>
+      <a class="jump-link" href="#changes">Explore the changes →</a><p><a href="guide.html">Read the complete 1.5.5 user guide →</a></p>
+    </div>
+    <aside class="search-example" aria-label="Search examples">
+      <span class="eyebrow">SEARCH YOUR WAY</span>
+      <h2>Choose. Combine. Exclude.</h2>
+      <dl>
+        <dt><code>(white ASA) OR (black PETG)</code></dt><dd>Find either combination.</dd>
+        <dt><code>PLA NOT (silk OR matte)</code></dt><dd>Exclude finishes you don’t want.</dd>
+        <dt><code>"carbon fibre"</code></dt><dd>Keep words together as a phrase.</dd>
+        <dt><code>gr%</code></dt><dd>Match words such as green; % needs at least one character.</dd>
+      </dl>
+      <p class="example-note">Matching ignores case. Grey/gray, fibre/fiber and common singular/plural forms are treated alike.</p>
+    </aside>
+  </section>
+  <section class="performance-feature" aria-labelledby="search-heading">
+    <p class="eyebrow">SMARTER SEARCH</p>
+    <h2 id="search-heading">Words, phrases and logic that work together.</h2>
+    <p>Search variants by default. Add the optional <strong>listing title search</strong> when you need it; the two fields always combine with AND.</p>
+    <div class="performance-steps">
+      <article><strong>Build precise queries</strong><p>Use AND, OR, NOT or !, brackets and double quotation marks. Spaces mean AND. OR groups first: <code>PLA OR PETG silk</code> means <code>(PLA OR PETG) AND silk</code>.</p></article>
+      <article><strong>See the grouping</strong><p>Automatic brackets provide feedback while typing and pasting. You can edit the brackets yourself. Invalid queries show a red explanation after Enter or Apply filters, while the last valid filters stay active.</p></article>
+      <article><strong>Match naturally</strong><p>Plain searches match whole words: GR does not match green. Use % for partial matches. Hyphens, Unicode dashes and spaces compare alike, with selected British/American spellings and singular/plural equivalents.</p></article>
+    </div>
+    <p class="performance-limit">Each search field accepts up to 512 characters. Wildcard matching uses a bounded algorithm to avoid runaway regular-expression backtracking. The × button clears the input; apply the filters again to update the results. The ? button gives a short reminder of supported syntax.</p>
+  </section>
+  <section class="changes" id="changes">
+    <div class="section-heading"><p class="eyebrow">YOUR WORKFLOW, IMPROVED</p><h2>Less clutter. More useful results.</h2></div>
+    <div class="feature-grid">
+      <article class="feature"><span class="feature-number">01 / AUTOMATIC SCAN</span><h3>Start finding without pressing Scan.</h3><p><strong>Automatic scan is on by default.</strong> It starts when the existing detector finds filament in search-result titles, checks new listings and revisits entries outside your cache retention period. Fresh cached listings are reused.</p><p>Change it in Settings. Stop or <kbd>Escape</kbd> pauses the work until you click Scan again. Background, Visible tabs and Mixed scanning remain available.</p></article>
+      <article class="feature"><span class="feature-number">02 / RELEVANT LISTINGS</span><h3>Keep phone cases out of the cache.</h3><p>Automatic scans require the whole word <strong>filament</strong> in the listing title or description, including eBay’s separate description frame. Unrelated listings are skipped without stopping the queue.</p><p>On an unrelated listing page, the finder starts collapsed and does not save its data automatically. Opening the panel yourself explicitly allows that listing to be cached.</p></article>
+      <article class="feature"><span class="feature-number">03 / RESULT GROUPS</span><h3>Know what kind of result you found.</h3><p><strong>Results</strong> now shows a matching-entry count. Bidding listings have their own <strong>Auctions</strong> category, collapsed by default, and are labelled as current bids.</p><p><strong>Not recognised types</strong> sits immediately below Results. It contains listings without variant choices whose titles name multiple recognised material families: PLA, PETG, ASA, ABS, nylon/PA or TPU. Finishes and repeated names do not count as extra families.</p></article>
+      <article class="feature"><span class="feature-number">04 / QUICK VIEW</span><h3>List. Tiles. Photos.</h3><p>The small <strong>View</strong> button above the input cycles through List → Tiles → Photos. Each change updates the matching saved preference in Settings, independently for search results and listing pages.</p><p>Empty-result messages now span the full panel width in photo view instead of squeezing into one photo slot.</p></article>
+      <article class="feature"><span class="feature-number">05 / CACHE CONTROL</span><h3>Remove a saved listing from its own page.</h3><p>A new <strong>Remove from cache</strong> button on listing pages lets you delete their saved data directly. The current page will not immediately save it again automatically.</p><p>Manually included listings remain eligible for cache reuse, even if their title and description do not mention filament.</p></article>
+      <article class="feature"><span class="feature-number">06 / PROMOTION ESTIMATES</span><h3>Recognise percentage multi-buy banners.</h3><p>Quantity offers such as <strong>10% off 2 · 15% off 3 · 20% off 4 or more items</strong> are now recognised. The finder selects one applicable tier for the bulk estimate instead of leaving the regular unit price unchanged.</p><p>Recognised postage is included in the calculation. Purchase quantities and offer terms remain visible so you can check eligibility before buying.</p></article>
+    </div>
+  </section>
+  <section class="estimate-note" aria-labelledby="estimate-heading"><span class="note-symbol" aria-hidden="true">ⓘ</span><div><h2 id="estimate-heading">Bulk prices remain experimental estimates.</h2><p>Check the final basket price, seller terms, required quantity, spool size and delivery before purchasing. Auction prices are current bids and can change. Prices and stock loaded from the cache are saved data, not live quotes.</p></div></section>
+</main>
+<footer class="wrap"><span>eBay Filament finder · Version 1.5.5</span><span>Smarter filtering · Automatic scanning · Clearer results</span></footer>
+</body>
+</html>

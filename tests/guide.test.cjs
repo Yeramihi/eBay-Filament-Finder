@@ -43,3 +43,21 @@ test('guide covers current modes, cache, separate views, coupons and full-data f
   assert.ok(html.includes('not copied into the filters'));assert.ok(html.includes('all loaded in-memory rows'));
   assert.ok(!html.includes('before offers, coupons and postage'));assert.ok(!html.includes('copies your current eBay search'));
 });
+
+test('all bundled page titles and release documentation match the manifest version',()=>{
+  const version=JSON.parse(fs.readFileSync(`${__dirname}/../manifest.json`,'utf8')).version;
+  for(const file of fs.readdirSync(`${__dirname}/../html`).filter(name=>name.endsWith('.html'))) {
+    const html=fs.readFileSync(`${__dirname}/../html/${file}`,'utf8');
+    const title=/<title>(.*?)<\/title>/.exec(html)?.[1];
+    assert.ok(title?.includes(version),`${file} title must include ${version}`);
+  }
+  for(const page of ['guide','whats-new']) {
+    const html=fs.readFileSync(`${__dirname}/../html/${page}.html`,'utf8');
+    assert.ok(html.includes(`Version ${version}`) || html.includes(`VERSION ${version}`));
+    assert.ok(!/version 1\.4|VERSION 1\.4|USER GUIDE · 1\.4/i.test(html));
+    for(const term of ['Automatic scan','Auctions','Not recognised types','512','View','Remove from cache']) assert.ok(html.includes(term),`${page}: ${term}`);
+  }
+  const guide=fs.readFileSync(`${__dirname}/../html/guide.html`,'utf8');
+  assert.ok(!guide.includes('There is no initial automatic scan'));
+  assert.ok(!guide.includes('Matching ignores case and uses text fragments'));
+});

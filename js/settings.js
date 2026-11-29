@@ -131,6 +131,7 @@ globalThis.EbaySettings = (() => {
     const status = root.getElementById('status');
     const done = root.getElementById('done');
     const version = chrome.runtime.getManifest().version;
+    root.getElementById('settings-version').textContent=version;
     root.getElementById('feedback').href =
       'mailto:ebay.filament.finder@yeramihi.com?subject=' +
       encodeURIComponent(`eBay Filament finder ${version} — Feedback`);

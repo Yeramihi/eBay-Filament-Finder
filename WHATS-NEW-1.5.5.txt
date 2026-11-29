@@ -1,0 +1,22 @@
+eBay Filament finder 1.5.5
+
+SMARTER FILTERING
+Search variants by default; add optional listing-title search when needed. The two fields always combine with AND.
+Use AND, OR, NOT or !, brackets, double-quoted phrases and % wildcards. Spaces mean AND; OR groups first. % matches one or more characters.
+Whole-word, case-insensitive comparison supports selected British/American spellings, singular/plural equivalents and hyphen/space normalisation.
+Typing and pasting receive automatic grouping feedback. Invalid queries show an explanation after submission and keep the last valid filters active. Inputs include clear/help controls and a 512-character limit.
+
+AUTOMATIC SCANNING
+Automatic scan is on by default when filament is detected in search-result titles. Fresh cache is reused; new or expired listings are scanned. Stop/Escape pauses work until Scan resumes it.
+Listings must mention filament in their own title or description to be cached automatically. Unrelated listing pages start collapsed; manually opening the panel explicitly includes that listing.
+
+CLEARER RESULTS
+Separate Not recognised types and collapsed Auctions categories keep ambiguous single-item listings and bidding listings out of normal Results. Counts show matching entries/listings.
+A View button cycles List, Tiles and Photos, saving search and listing preferences independently. Empty-result notices span the full photo grid width.
+Listing pages offer Remove from cache without immediately saving the data again.
+
+PROMOTIONS
+Percentage quantity banners such as 10% off 2, 15% off 3 and 20% off 4 or more are recognised in bulk estimates. Verify eligibility, delivery and the final basket total before buying. Auction prices are current bids, not fixed prices.
+
+DOCUMENTATION
+Both the bundled What's New page and the complete User Guide are updated for version 1.5.5, with syntax examples, current defaults, categories, controls and troubleshooting.

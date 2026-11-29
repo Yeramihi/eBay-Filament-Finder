@@ -1,22 +1,23 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>User guide · eBay Filament finder 1.4</title><link rel="icon" href="../images/icons/icon-32.png"><link rel="stylesheet" href="../css/guide.css"></head><body><header><a href="#top"><img src="../images/icons/icon-48.png" width="36" height="36" alt="">eBay Filament finder</a><span>USER GUIDE · 1.4</span></header>
-<div class="layout"><nav aria-label="Guide contents"><strong>In this guide</strong><a href="#start">Get started</a><a href="#browse">Scan & browse</a><a href="#modes">Scanning modes</a><a href="#cache">Saved data</a><a href="#filters">Filters</a><a href="#views">Views & layout</a><a href="#prices">Every price explained</a><a href="#sorting">All sorting choices</a><a href="#controls">Every control</a><a href="#settings">Settings & defaults</a><a href="#performance">Performance</a><a href="#help">Troubleshooting</a></nav>
-<main id="top"><section class="hero"><p class="eyebrow">VERSION 1.4 · COMPLETE USER GUIDE</p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>User guide · eBay Filament finder 1.5.5</title><link rel="icon" href="../images/icons/icon-32.png"><link rel="stylesheet" href="../css/guide.css"></head><body><header><a href="#top"><img src="../images/icons/icon-48.png" width="36" height="36" alt="">eBay Filament finder</a><span>USER GUIDE · 1.5.5</span></header>
+<div class="layout"><nav aria-label="Guide contents"><strong>In this guide</strong><a href="#start">Get started</a><a href="#browse">Scan & browse</a><a href="#modes">Scanning modes</a><a href="#cache">Saved data</a><a href="#filters">Filters &amp; search syntax</a><a href="#groups">Result categories</a><a href="#views">Views & layout</a><a href="#prices">Every price explained</a><a href="#sorting">All sorting choices</a><a href="#controls">Every control</a><a href="#settings">Settings & defaults</a><a href="#performance">Performance</a><a href="#help">Troubleshooting</a></nav>
+<main id="top"><section class="hero"><p class="eyebrow">VERSION 1.5.5 · COMPLETE USER GUIDE</p>
 <h1>Find the variant.<br>Understand the deal.</h1>
 <p class="lead">Compare options inside eBay listings, reuse your saved discoveries and choose how to scan.</p>
 <p>Works on eBay UK and eBay US search results and item pages. The finder reads listing data, filters variants and estimates purchase prices. It does not place orders or apply coupon codes for you.</p>
-<p><a href="whats-new.html">See everything new in version 1.4 →</a></p>
+<p><a href="whats-new.html">See everything new in version 1.5.5 →</a></p>
 </section>
 <section id="start"><p class="eyebrow">01 / QUICK START</p>
 <h2>Your first search</h2>
-<ol><li>Search on eBay normally. A case-insensitive, whole-word <strong>filament</strong> match in a listing title opens the finder. Other searches start collapsed. Click the side rail whenever you want to open it.</li><li>Previously saved, unexpired data for the visible listings loads automatically. To see your wider saved collection, enable <strong>Always show all cached data</strong> in Settings. Neither action starts an active scan.</li><li>Click <strong>Scan</strong> to check new or expired listings from the search page. Unexpired saved listings are reused. Your eBay search text is <strong>not copied into the filters</strong>.</li><li>Type words such as <strong>yellow PLA silk</strong> in Variant, then click <strong>Apply filters</strong> or press Enter. Use Listing for brands or title promotions.</li><li>Choose a sort order. Open ⓘ to inspect calculations, or click an entry/photo to open the listing and selected variant in a new tab.</li></ol>
-<div class="note">There is no initial automatic scan. Opening the finder, loading saved data, filtering, sorting and scrolling do not start one.</div>
+<ol><li>Search on eBay normally. A case-insensitive, whole-word <strong>filament</strong> match in a listing title opens the finder. Other searches start collapsed. Click the side rail whenever you want to open it.</li><li>Saved, unexpired data for the visible listings loads automatically. Enable <strong>Always show all cached data</strong> in Settings to use your wider marketplace collection.</li><li><strong>Automatic scan is on by default.</strong> On search pages with filament titles, it retrieves uncached or expired listings. You can disable it in Settings, or use Scan to start/resume manually. Your eBay search text is <strong>not copied into the filters</strong>.</li><li>Enter a query such as <code>yellow PLA silk</code> in Variant, then click <strong>Apply filters</strong> or press Enter. Add the optional listing title search for brands or title text. Both fields must match.</li><li>Choose a sort order and use <strong>View</strong> to switch List → Tiles → Photos. Open ⓘ to inspect details or open a result to visit its listing.</li></ol>
+<div class="note">Stop or Escape pauses automatic processing until you click Scan again. Automatic scans only retain listings with the whole word filament in the listing title or description. Manually opening a collapsed listing panel explicitly allows its data to be saved.</div>
+<p class="note">The screenshots below are real extension captures from 12 November 2026. They illustrate existing views and calculations; some controls and labels predate this release. The text describes version 1.5.5.</p>
 <figure class="narrow-shot"><a href="../images/guide/search-tiles.jpg" target="_blank" rel="noopener noreferrer"><img src="../images/guide/search-tiles.jpg" alt="Search results in Tiles view, with filters, navigation, cached ages and listing actions." loading="lazy"></a><figcaption>Search results in Tiles view, with filters, navigation, cached ages and listing actions. Click to open the complete screenshot.</figcaption>
 </figure>
 </section>
 <section id="browse"><p class="eyebrow">02 / KEEP BROWSING</p>
 <h2>A collection that grows with you</h2>
 <p><strong>Previous / Page N / Next</strong> at the top use eBay’s existing pagination links. Buttons are disabled when there is no usable link, including first, last and single-page results. You can also use eBay’s own pagination.</p>
-<p>After your first Scan, client-side results updates add newly discovered listing IDs to the queue. If a scan is running, the queue grows. If it finished, processing resumes for the new candidates. Listings already handled are deduplicated: eBay can repeat the same listing on several result pages.</p>
+<p>With Automatic scan enabled and filament detected, client-side results updates start scans for new candidates. After a manual Scan, eligible new listing IDs can also extend the existing queue. If a scan is running, the queue grows. If it finished, processing resumes for the new candidates. Listings already handled are deduplicated: eBay can repeat the same listing on several result pages.</p>
 <p>The finder collects eligible organic cards in the main results list; sponsored cards, recommendation carousels and secondary groups are not scan candidates. The separate title check for automatically opening the finder can also recognise sponsored listing titles.</p>
 <p>An open finder stays open during pagination. A closed finder checks new listing titles for “filament”. The finder ignores its own interface changes when watching eBay’s results.</p>
 <p><strong>Stop</strong> pauses work and automatic queue extension processing until you click Scan again. Completed results remain. A full reload or new query can reset the live queue; persistent listing data survives.</p>
@@ -24,7 +25,7 @@
 </section>
 <section id="modes"><p class="eyebrow">03 / CONTROL THE REQUESTS</p>
 <h2>Background, Visible tabs or Mixed</h2>
-<p>Choose <strong>Settings → Scanning mode</strong>. Changes take effect when you next click Scan.</p>
+<p>Choose <strong>Settings → Scanning mode</strong>. Changes take effect at the next scan start, automatic or manual.</p>
 <div class="table-wrap"><table><thead><tr><th>Mode</th><th>How it works</th><th>Parallel setting</th></tr>
 </thead>
 <tbody><tr><td>Background</td><td>Checks listings without opening tabs. Failures appear in Could not check; background mode does not open a verification tab automatically.</td><td>Uses your saved count; default 5.</td></tr>
@@ -36,7 +37,7 @@
 <h3>If eBay asks you to act</h3>
 <ol><li>Read the persistent notice at the top of the scan tab. Resolve the verification, page reload or other page problem directly on eBay.</li><li>Click <strong>Retry</strong> to try that same listing again after resolving the problem. If the listing is still unreadable, it remains paused.</li><li>Use <strong>Skip</strong> to leave that listing and continue, or <strong>Stop</strong> to pause the scan.</li></ol>
 <p>A persistent notice on the search page and scan tab explains that <strong>Escape (Esc)</strong> stops scanning. You do not need to find a button while pages change. Stop keeps completed data and pending candidates. Click Scan on the source search page to resume.</p>
-<p>The visible tab is reused for the entire queue. Normal completion closes the owned scan tab; Stop leaves it open so you can inspect it. Closing the scan tab, closing its source search tab or navigating the scan tab to an unrelated page pauses/ends its ownership. Only one visible listing scan can run across search tabs.</p>
+<p>The visible tab is reused for the entire queue. The scan tab is retained for reuse between listings; the source can release it when its queue completes. Stop leaves it open so you can inspect it. Closing the scan tab, closing its source search tab or navigating the scan tab to an unrelated page pauses/ends its ownership. Only one visible listing scan can run across search tabs.</p>
 <div class="note">Visible tabs and Mixed help you inspect and recover blocked pages. They do not guarantee that eBay will avoid rate limits or verification. The finder does not solve CAPTCHAs for you.</div>
 <div class="view-gallery"><figure class="narrow-shot"><a href="../images/guide/settings-background.jpg" target="_blank" rel="noopener noreferrer"><img src="../images/guide/settings-background.jpg" alt="Background mode uses the saved parallel count without opening scan tabs." loading="lazy"></a><figcaption>Background mode uses the saved parallel count without opening scan tabs. Click to open the complete screenshot.</figcaption>
 </figure>
@@ -51,9 +52,9 @@
 <h3>Saved data loads without another scan</h3>
 <p>Listing data is saved locally in this Chrome profile and survives closing the browser. Each cached result shows its retrieval age and timestamp. Displaying it again does not make it newer.</p>
 <p>By default, a search page loads saved values for listings discovered in the current search. <strong>Always show all cached data</strong> loads every unexpired saved listing from the current eBay marketplace, so you can search your collection without revisiting every results page. UK and US collections are kept separate. Retention, filters and hidden choices still apply.</p>
-<p>During Scan, entries within the retention period are skipped and reused. Missing or expired entries need an active retrieval. Opening a normal listing page reads fresh data and updates its saved variants and retrieval time. When you return to a search tab while no scan is running, it reloads updated saved data.</p>
+<p>During Scan, entries within the retention period are skipped and reused. Missing or expired entries need an active retrieval. Opening a listing with filament in its title or description reads fresh data and updates its saved variants and retrieval time. An unrelated listing starts collapsed without saving. Opening its panel manually opts that listing into caching. When you return to a search tab while no scan is running, it reloads updated saved data.</p>
 <h3>Manage one listing</h3>
-<dl><dt>Clear cache</dt><dd>Deletes the saved data for the entire listing, including every variant. It does not merely delete the row you clicked.</dd><dt>Refresh</dt><dd>Actively retrieves the entire listing again, ignoring its saved age, using the selected scanning mode. Cache actions can be disabled during active scanning.</dd><dt>Hide from results</dt><dd>Hides the whole listing for 1 day, 1 week or 1 month (30 days); the tile’s initial duration is 1 month. Hiding does not delete its saved data. Actions are shown once per listing in the visible results window.</dd><dt>Hidden</dt><dd>A collapsed section after Results and before Out of stock. Expand to inspect hidden listings and choose Unhide. All their variants return automatically when the chosen period expires. A hidden listing whose data is unavailable can still have a title-only management entry.</dd></dl>
+<dl><dt>Clear cache</dt><dd>Deletes the saved data for the entire listing, including every variant. It does not merely delete the row you clicked.</dd><dt>Refresh</dt><dd>Actively retrieves the entire listing again, ignoring its saved age, using the selected scanning mode. Cache actions can be disabled during active scanning.</dd><dt>Hide from results</dt><dd>Hides the whole listing for 1 day, 1 week or 1 month (30 days); the tile’s initial duration is 1 month. Hiding does not delete its saved data. Actions are shown once per listing in the visible results window.</dd><dt>Remove from cache (listing page)</dt><dd>Deletes the opened listing’s saved variants. This document stops saving them automatically, including after any in-flight save finishes. Reloading the page starts a new visit; other active tabs or scans may retrieve it again.</dd><dt>Hidden</dt><dd>A collapsed section after the other result categories and before Out of stock. Expand to inspect hidden listings and choose Unhide. All their variants return automatically when the chosen period expires. A hidden listing whose data is unavailable can still have a title-only management entry.</dd></dl>
 <figure class="narrow-shot"><a href="../images/guide/hidden-results.jpg" target="_blank" rel="noopener noreferrer"><img src="../images/guide/hidden-results.jpg" alt="Hidden listings have Unhide controls and an expiry; no cache needs to be deleted." loading="lazy"></a><figcaption>Hidden listings have Unhide controls and an expiry; no cache needs to be deleted. Click to open the complete screenshot.</figcaption>
 </figure>
 <h3>Retention and storage</h3>
@@ -74,14 +75,47 @@
 <p>These are comparisons with the saved scan, not a continuous price history. Added variants and previously unknown prices are not counted as price changes. A failed save is reported with <strong>Retry cache save</strong>; the “Saved to cache” timestamp reflects the successful saved data.</p>
 </section>
 <section id="filters"><p class="eyebrow">05 / FIND THE RIGHT OPTIONS</p>
-<h2>Variant and Listing do different jobs</h2>
-<dl><dt>Variant</dt><dd>Matches option names such as material, colour and finish. <code>yellow PLA silk</code> requires all three fragments, in any order.</dd><dt>Listing title (optional)</dt><dd>Click <strong>+ Add listing title search</strong> to match the listing title, for example a brand name or <code>"Buy 5 pay 3"</code>. Remove clears this filter and hides the field.</dd><dt>Combining filters</dt><dd>Both non-empty fields must match. Words within each field must also all match.</dd></dl>
-<p>Matching ignores case and uses text fragments. Quotes preserve a phrase: <code>"silk PLA"</code> requires that sequence. Empty fields impose no restriction. Typing alone does not apply a filter: click Apply filters or press Enter. Filters never automatically copy the eBay search query.</p>
-<p>On an individual listing there is one variant-name filter and no Scan/Stop buttons: listing data is read automatically. Clicking an available variant asks eBay to select its option dropdowns. If it cannot, use the offered reload link or select the options manually. This does not add anything to your basket.</p>
-<p>Filtering searches <strong>all loaded in-memory rows</strong>, not only the tiles currently drawn on screen. The mixed average is recalculated per listing from its matching, in-stock choices.</p>
+<h2>Natural input, precise matching</h2>
+<dl><dt>Variant</dt><dd>The first field is always available when Filters is expanded. It searches variant names, or the listing name for a listing without variants.</dd><dt>Listing title (optional)</dt><dd>Click <strong>+ Add listing title search</strong> for a separate title filter. Remove clears and hides it. A saved active title search reopens visibly.</dd><dt>Between the fields</dt><dd>The fields always combine with AND. Logical operators apply within each field; there is no AND/OR selector between them.</dd></dl>
+<p>Matching ignores case and requires whole words. <code>GR</code> matches the word GR, not green. An empty field imposes no restriction. Click <strong>Apply filters</strong> or press <kbd>Enter</kbd> to apply; typing, pasting and clearing alone do not change the active filters.</p>
+<h3>Operators, phrases and brackets</h3>
+<div class="table-wrap"><table><thead><tr><th>Input</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>PLA white silk</code></td><td>PLA AND white AND silk. All three words must occur, in any order.</td></tr>
+<tr><td><code>PLA OR PETG silk</code></td><td>(PLA OR PETG) AND silk. OR binds more tightly than explicit or implicit AND.</td></tr>
+<tr><td><code>(white ASA) OR (black PETG)</code></td><td>Either both white and ASA, or both black and PETG.</td></tr>
+<tr><td><code>white(PETG or PLA)</code></td><td>white AND (PETG OR PLA). Spaces around brackets are optional.</td></tr>
+<tr><td><code>PLA NOT silk</code></td><td>PLA AND NOT silk. Exclude a following term with NOT or !.</td></tr>
+<tr><td><code>PLA !(silk OR matte)</code></td><td>PLA with neither silk nor matte. Brackets set the scope of exclusion.</td></tr>
+<tr><td><code>"white silk"</code></td><td>Keep the words adjacent and in this order, with whole-word boundaries.</td></tr>
+<tr><td><code>NOT "10 metres"</code></td><td>Exclude this phrase, including the supported metre/metres/meter/meters equivalents.</td></tr>
+</tbody></table></div>
+<p>AND, OR and NOT are case insensitive. Use quotes to search for a literal operator word. NOT binds to its next term or group before OR, and OR before AND. Brackets can nest, and repeated NOT is supported; the entire field is limited to <strong>512 characters</strong>.</p>
+<h3>% means one or more characters</h3>
+<div class="table-wrap"><table><thead><tr><th>Input</th><th>Example behaviour</th></tr></thead><tbody>
+<tr><td><code>gr%</code></td><td>Matches green or grey, but not GR alone.</td></tr>
+<tr><td><code>%PLA</code></td><td>Requires characters before PLA, such as xPLA; PLA alone does not match.</td></tr>
+<tr><td><code>%PLA%</code></td><td>Requires characters on both sides, such as xPLAy.</td></tr>
+<tr><td><code>carbon%fibre</code></td><td>Allows one or more characters between the words. Carbon fibre matches; carbonfibre does not.</td></tr>
+</tbody></table></div>
+<p>Each % must consume at least one character, which may include a space. This differs from SQL LIKE, where % may also match nothing. Word boundaries surround the full pattern. Wildcards use bounded matching to avoid runaway regular-expression backtracking.</p>
+<h3>Spelling, plurals and dashes</h3>
+<p>Both your query and listing data use the same comparison normalisation; original titles and typed text stay unchanged. Spaces, repeated whitespace, hyphens and Unicode dashes compare as spaces: <code>carbon-fibre</code>, <code>carbon - fibre</code> and <code>carbon—fibre</code> all match the same forms. Within quotes they remain an adjacent phrase.</p>
+<p>Selected spelling pairs include grey/gray; colour/color and their plural, coloured/colored and colouring/coloring forms; multicolour/multicolor and multicoloured/multicolored; fibre/fiber; aluminium/aluminum; metre/meter, millimetre/millimeter, centimetre/centimeter, litre/liter and millilitre/milliliter; mould/mold and moulded/molded or moulding/molding.</p>
+<p>Singular/plural matching covers those measurement units, grams, kilograms, filaments, spools, rolls, reels, packs, bundles, colours, fibres and moulds. For example, <code>!(10 metres)</code> excludes 10 metre, 10 metres, 10 meter and 10 meters, but not 100 metres. This is a controlled dictionary, not general stemming or unit conversion: ABS stays ABS, and 10m is not automatically expanded to 10 metres.</p>
+<h3>Automatic formatting, pasting and editing</h3>
+<p>Typing OR followed by a space can wrap adjacent operands when earlier terms make the group useful: <code>white ASA OR </code> becomes <code>white (ASA OR )</code>. A leading <code>pink OR yellow</code> needs no wrapper until you start another term: <code>pink OR yellow PLA</code> becomes <code>(pink OR yellow) PLA</code>.</p>
+<p>NOT followed by a space, or !, brackets its following operand. Spaces keep the cursor inside the brackets. Typing ) directly before an existing ) moves past it instead of inserting a duplicate. Manually entered groups remain editable; automatic formatting does not replace your responsibility to check the final grouping.</p>
+<p>Pasted text is processed character by character using the typing rules. A partial paste processes only the inserted portion while retaining surrounding text. The 512-character limit also applies to pasting and restored queries.</p>
+<dl><dt>×</dt><dd>Clear the field and return focus to it. Apply again to update results.</dd><dt>?</dt><dd>Show a short reminder of supported syntax.</dd><dt>Red message below a field</dt><dd>Shown after Enter or Apply filters if logic is invalid, such as a missing closing bracket or <code>PLA OR</code>. Both last valid filters stay active. Edit the input to dismiss the message, then apply again. Broken queries are not silently repaired.</dd></dl>
+<p>On a listing page there is one variant-name filter and no Scan/Stop buttons: listing data is read automatically. Clicking an available variant asks eBay to select its option dropdowns, with a reload fallback where necessary. No item is added to your basket.</p>
+<p>Filtering searches <strong>all loaded in-memory rows</strong>, not just visible tiles. The mixed average is recalculated per listing from its matching, in-stock choices. The eBay search query is never automatically copied into the filters.</p>
 </section>
+<section id="groups"><p class="eyebrow">RESULT CATEGORIES</p><h2>A place for every kind of result</h2>
+<dl><dt>Results</dt><dd>Matching available entries, with a count. Empty-result notices span the full width, including photo view.</dd><dt>Not recognised types</dt><dd>Immediately below Results. Listings with no variant choices and more than one recognised material family in the title go here: PLA, PETG, ASA, ABS, nylon/PA or TPU. Repeated names, PLA+ and finishes such as silk do not add another family. Their actual material cannot be reliably identified from the title.</dd><dt>Auctions</dt><dd>Bidding listings are separated from normal results, with a listing count. Collapsed by default. Prices are current bids and may change; a bid is not a fixed checkout price. Listings with bidding controls are treated as auctions even if a Buy It Now option is also offered.</dd><dt>Hidden</dt><dd>Whole listings you chose to hide, regardless of their other category. Expand to unhide them. Hidden management stays available even when filters change.</dd><dt>Out of stock variants</dt><dd>Matching unavailable variants that have not been placed in an earlier category. Collapsed by default.</dd></dl>
+<p>All groups follow the selected view and sort order. Older saved entries may need refreshing before newly detected auction metadata appears.</p></section>
 <section id="views"><p class="eyebrow">06 / YOUR WORKSPACE</p>
 <h2>Three views, saved independently</h2>
+<p>The small <strong>View</strong> button at the right above the first input cycles <strong>List → Tiles → Photos</strong>. It immediately updates the correct Settings selector and other open pages of that type. Search and listing preferences remain separate.</p>
 <p>Settings has separate <strong>Search results view</strong> and <strong>Listing page view</strong> selectors. Search results default to Photos only; listing pages default to Tiles. Each page type also remembers its own sort choice and direction.</p>
 <div class="table-wrap"><table><thead><tr><th>View</th><th>What you see</th><th>How to inspect details</th></tr>
 </thead>
@@ -138,6 +172,8 @@
 </table>
 </div>
 <p>The finder compares supported title/banner offers with qualifying multi-buy tiers and uses a supported estimate; two quantity offers are not stacked. Unrecognised or ambiguous promotions are excluded. For title/banner estimates, equally priced eligible items are assumed. A mixed-price basket can produce a different result.</p>
+<h3>Percentage quantity banners</h3>
+<p>The structured banner <strong>10% off 2 · 15% off 3 · 20% off 4 or more items</strong> is recognised as three quantity tiers, not a single-item coupon. The finder selects one supported tier for the bulk estimate. At £14.85 per item with free delivery, four items at 20% off give <code>£14.85 × 4 × 0.8 ÷ 4 = £11.88</code> each; the individual purchase price remains £14.85. Recognised postage is added once to the estimated order before division. Check seller eligibility, basket delivery and offer terms.</p>
 <h3>Percentage coupons, vouchers and limits</h3>
 <p>A recognised percentage or fixed-currency coupon reduces the item subtotal <strong>after the quantity discount and before postage</strong>. A maximum saving is applied once per order. A fixed voucher is also deducted once per order, not once per item, and never below a zero item subtotal.</p>
 <p>For example, a £699 item with 20% off but a £75 maximum saving is <code>£699 − min(£139.80, £75) = £624</code>, before any postage. A £5 voucher on an order subtotal of £40 makes £35 before postage; it is not £5 off each item.</p>
@@ -267,18 +303,22 @@
 <tr><td>User guide</td><td>Open this guide in a new tab. Also available by right-clicking the Chrome extension icon.</td></tr>
 <tr><td>What’s new</td><td>Open release notes from the extension icon’s right-click menu.</td></tr>
 <tr><td>Filters</td><td>Show/hide the input controls while retaining applied filters.</td></tr>
-<tr><td>Apply filters / Enter</td><td>Apply input values and recalculate matching results and averages.</td></tr>
+<tr><td>Apply filters / Enter</td><td>Validate both queries, then apply them. Invalid queries show a red explanation without replacing the active filters.</td></tr>
+<tr><td>View</td><td>Cycle List → Tiles → Photos and save the correct page type’s preference.</td></tr>
+<tr><td>× / ?</td><td>Clear an input, or read the short syntax reminder.</td></tr>
+<tr><td>Add listing title search / Remove</td><td>Show the optional title field, or clear and hide it. It always combines with Variant using AND.</td></tr>
 <tr><td>Sort by</td><td>Immediately choose a field and direction; remembered separately for search and listing pages.</td></tr>
 <tr><td>Scan</td><td>Start user-initiated work or resume the queue. Reuse eligible cache entries; keep completed work.</td></tr>
 <tr><td>Stop / Esc during a scan</td><td>Pause scanning and automatic processing. Keep completed data and pending work.</td></tr>
 <tr><td>Retry / Skip in scan tab</td><td>Retry the same blocked/unreadable listing after resolving the page, or skip it.</td></tr>
-<tr><td>Results / Hidden / Out of stock variants</td><td>Expand or collapse the corresponding group. Hidden and Out of stock start collapsed.</td></tr>
+<tr><td>Results / Not recognised types / Auctions / Hidden / Out of stock variants</td><td>Expand or collapse the corresponding group. Auctions, Hidden and Out of stock start collapsed.</td></tr>
 <tr><td>Could not check</td><td>Inspect failed or skipped candidates and their reported reason.</td></tr>
 <tr><td>ⓘ / experimental marker</td><td>Read price, cache or control explanations without opening the listing.</td></tr>
 <tr><td>Photo corner ⓘ / Close</td><td>Open full tile details from Photos only; Close dismisses the panel.</td></tr>
 <tr><td>Clear cache / Refresh</td><td>Delete one whole listing’s saved data, or actively reread that listing.</td></tr>
 <tr><td>Hide duration / Hide from results / Unhide</td><td>Select a period and hide every variant, or restore the listing immediately.</td></tr>
 <tr><td>Price banner Close</td><td>Dismiss the persistent opened-variant price-change notice.</td></tr>
+<tr><td>Remove from cache (listing page)</td><td>Delete the current listing’s saved data and stop this document immediately saving it again.</td></tr>
 <tr><td>Retry cache save</td><td>Retry a failed save on the listing page.</td></tr>
 <tr><td>Purge all cache</td><td>Delete saved listing data and scan snapshots. Keep preferences, hidden choices and missing IDs.</td></tr>
 <tr><td>Clear remembered missing listings</td><td>Forget every remembered missing ID so scans may attempt those listings again.</td></tr>
@@ -301,10 +341,11 @@
 <tr><td>Search results view</td><td>Tiles, Single lines, Photos only (default).</td><td>Saved independently of listing pages.</td></tr>
 <tr><td>Listing page view</td><td>Tiles (default), Single lines, Photos only.</td><td>Saved independently of search results.</td></tr>
 <tr><td>Resize eBay</td><td>Off (default) / On.</td><td>Overlay or place beside the page; collapsed rail always protected.</td></tr>
-<tr><td>Scanning mode</td><td>Background, Visible tabs, Mixed (default).</td><td>How new/expired listings are retrieved. Applied on next Scan.</td></tr>
+<tr><td>Automatic scan</td><td>On (default) / Off.</td><td>Start for uncached or expired listings when search-result titles contain filament. Only listings with filament in their own title or description are automatically retained. Stop/Escape pauses work.</td></tr>
+<tr><td>Scanning mode</td><td>Background, Visible tabs, Mixed (default).</td><td>How new/expired listings are retrieved. Applied on the next scan start.</td></tr>
 <tr><td>Maximum saved listing age</td><td>1 day, 1 week, 1 month = 30 days (default), Never dropped.</td><td>Retrieval age for cache reuse, not time since last display.</td></tr>
 <tr><td>Listings in parallel</td><td>1–999; default 5.</td><td>Background count. More than 20 produces a warning. Visible tabs shows 1 without overwriting your saved count. Mixed falls back to 1 only for visible recovery.</td></tr>
-<tr><td>Always show all cached data</td><td>Off (default) / On.</td><td>Load all unexpired data for this eBay marketplace without an active scan.</td></tr>
+<tr><td>Always show all cached data</td><td>Off (default) / On.</td><td>Load all unexpired data for this eBay marketplace. Automatic scan is controlled separately.</td></tr>
 <tr><td>Local storage used</td><td>Read-only live size.</td><td>Includes local extension data. Purge all cache is alongside it.</td></tr>
 <tr><td>Missing listings</td><td>Clear remembered missing listings button.</td><td>Forgets all confirmed-missing IDs; valid cached listings stay.</td></tr>
 <tr><td>Sort by (sidebar)</td><td>Individual purchase — Low–High by default.</td><td>Choice and direction remembered independently for each page type.</td></tr>
@@ -315,16 +356,18 @@
 </section>
 <section id="performance"><p class="eyebrow">11 / LARGE COLLECTIONS</p>
 <h2>Why loading and scrolling are lighter</h2>
-<p>Version 1.4 separates reading saved data, filtering/sorting and drawing results:</p>
-<ol><li><strong>Asynchronous cache loading.</strong> Listings are read in small batches, with progress shown, so the finder can respond between batches instead of waiting for one huge load.</li><li><strong>Full-data filtering and sorting.</strong> All loaded variants stay available in memory. Large filter/sort operations yield between short processing slices, letting the browser handle input and painting.</li><li><strong>Only a small window is drawn.</strong> Search results, Hidden and Out of stock render roughly two screenfuls at a time. Scrolling replaces off-screen tiles while spacers preserve the full scroll range. Closed groups defer their tiles; photo grids account for the number of columns.</li><li><strong>Fewer repeated requests.</strong> Retained cache entries and deduplicated listing IDs avoid unnecessary retrieval. Saved search snapshots keep listing references instead of duplicating huge variant arrays.</li></ol>
+<p>Version 1.5.5 separates reading saved data, filtering/sorting and drawing results:</p>
+<ol><li><strong>Asynchronous cache loading.</strong> Listings are read in small batches, with progress shown, so the finder can respond between batches instead of waiting for one huge load.</li><li><strong>Full-data filtering and sorting.</strong> All loaded variants stay available in memory. Large filter/sort operations yield between short processing slices, letting the browser handle input and painting.</li><li><strong>Only a small window is drawn.</strong> All search result categories render roughly two screenfuls at a time. Scrolling replaces off-screen tiles while spacers preserve the full scroll range. Closed groups defer their tiles; photo grids account for the number of columns.</li><li><strong>Fewer repeated requests.</strong> Retained cache entries and deduplicated listing IDs avoid unnecessary retrieval. Saved search snapshots keep listing references instead of duplicating huge variant arrays.</li></ol>
 <p>If five tiles fit on screen, roughly ten are drawn around your position; the exact count depends on their size and grid columns. <strong>A filter still searches every loaded variant.</strong> Scrolling itself does not fetch listings from eBay.</p>
 <p>This reduces page elements and repeated work; it does not make the dataset free to store or process. Initial loading time and memory use still depend on cache size, device and settings. There is no fixed speed-up claim or timed benchmark.</p>
 </section>
 <section id="help"><p class="eyebrow">12 / TROUBLESHOOTING</p>
 <h2>When something looks wrong</h2>
-<details><summary>No results appear.</summary><p>Open Results if it is collapsed. Clear Variant and Listing, then Apply filters. Expand Out of stock to check availability. Enable Always show all cached data to use a wider collection, or click Scan for new listings.</p>
+<details><summary>A query shows a red error.</summary><p>Read the message below the affected input. Close missing brackets or quotation marks, and supply terms on both sides of AND/OR or after NOT/!. Your last valid filters remain active until you correct and apply the query.</p></details>
+<details><summary>A phone case or unrelated listing starts collapsed.</summary><p>Listings without filament in their title or description are not saved automatically. Open the panel to explicitly include that listing, or leave it collapsed. Use Remove from cache on its listing page to delete saved data.</p></details>
+<details><summary>No results appear.</summary><p>Open Results if it is collapsed. Clear Variant and Listing, then Apply filters. Check Not recognised types, Auctions and Out of stock as well as Results. Enable Always show all cached data to use a wider collection, or click Scan for new listings.</p>
 </details>
-<details><summary>Pagination did not scan anything.</summary><p>You must click Scan first during the live page visit. After Stop, click Scan to resume. Repeated, cached or remembered-missing listings may add no active work. A full reload/new query can reset the live queue.</p>
+<details><summary>Pagination did not scan anything.</summary><p>Check Automatic scan in Settings and whether result titles contain the whole word filament. With automation disabled, click Scan manually. After Stop, click Scan to resume. Repeated, cached or remembered-missing listings may add no active work. A full reload/new query can reset the live queue.</p>
 </details>
 <details><summary>I reopened Chrome and see old prices.</summary><p>Cached means saved, not freshly retrieved. Check its timestamp. Open the listing or use Refresh for current data. Merely displaying or scanning within retention does not renew that entry.</p>
 </details>
@@ -349,6 +392,6 @@
 <details><summary>New controls do not appear after an unpacked update.</summary><p>Reload the extension on Chrome’s Extensions page, then refresh the eBay tab. Old content scripts can remain until the page is refreshed. If you see a reconnect message, refresh that page.</p>
 </details>
 </section>
-<footer>eBay Filament finder · Version 1.4 · Interface screenshots captured 12 November 2026.<br>Real extension-rendered listing examples, not mockups. Cached ages, prices, offers and stock are examples from the capture and may change.</footer>
+<footer>eBay Filament finder · Version 1.5.5 · Guide updated 29 November 2026. Interface screenshots captured 12 November 2026.<br>Real extension-rendered listing examples, not mockups. Cached ages, prices, offers and stock are examples from the capture and may change.</footer>
 </main></div>
 </body></html>
