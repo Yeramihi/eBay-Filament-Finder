@@ -49,7 +49,7 @@ globalThis.EbayShare = (() => {
     const number=value=>new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(value);
     const info=attributes(row,extracted),identified=!!(info.brand&&info.filamentType);
     const heading=identified?[info.brand,info.filamentType].join(' '):clean(row.title||row.label||'Filament');
-    const title=`🔥 Filament Deal – ${heading}`;
+    let title=`🔥 Filament Deal – ${heading}`;
     const sections=[title],product=[];
     if(!identified&&!row.singleItem&&row.label)product.push(`🧵 Selected variant: ${clean(row.label)}`);
     if(info.colour)product.push(`🎨 Colour: ${info.colour}`);
@@ -62,9 +62,29 @@ globalThis.EbayShare = (() => {
     const hasSingle=supportedCurrency&&finite(singleAmount);
     const hasBulk=supportedCurrency&&!row.isAuction&&bulk.offer?.spools>1&&finite(bulk.amount)&&finite(bulk.orderTotal);
     const noun=info.packSize>1?'pack':info.packSize===1?'spool':'item';
+    const sortKey=preferences.sortKey||'total';
+    const average=preferences.average;
     const prices=[];
     if(hasSingle)prices.push(`${currency==='GBP'?'💷':'💵'} Estimated ${money(singleAmount)} ${row.isAuction?'current bid':`for one ${noun}`}`);
     if(hasBulk)prices.push(`🔥 Estimated ${money(bulk.amount)} per ${noun} when buying ${number(bulk.offer.spools)} (${money(bulk.orderTotal)} total)`);
+    const mixed=average?.currency===currency&&finite(average.amount)
+      ? `Mixed bulk average: estimated ${money(average.amount)} per item across ${number(average.count)} matching variants${average.offer?` (buy ${number(average.offer.quantity)} items${average.offer.identical?' of the same variant':''})`:' (average of matching variant prices)'}.`
+      : '';
+    if(preferences.sortKey) {
+      if(hasSingle)prices[0]=`Estimated ${money(singleAmount)}${row.isAuction?' current bid':' · individual purchase'}`;
+      if(hasBulk)prices[prices.length-1]=`Bulk price: estimated ${money(bulk.amount)} per ${noun} (buy ${number(bulk.offer.spools)}, ${money(bulk.orderTotal)} total)`;
+      if(mixed)prices.push(mixed);
+      const selected=sortKey==='average'?mixed:sortKey==='spool'?(hasBulk&&prices[hasSingle?1:0]):(hasSingle&&prices[0]);
+      if(selected)prices.splice(0,prices.length,selected,...prices.filter(price=>price!==selected));
+    }
+    const selectedCode=sortKey==='average'&&mixed
+      ? (average.offer ? average.offer.code||average.offer.coupon?.code : average.coupons?.some(coupon=>coupon.code))
+      : sortKey==='spool'&&hasBulk ? bulk.offer.code||bulk.coupon?.code : hasSingle&&single.coupon?.code;
+    if(selectedCode) {
+      const headlineAmount=sortKey==='average'&&mixed?average.amount:sortKey==='spool'&&hasBulk?bulk.amount:singleAmount;
+      title+=` · ${money(headlineAmount)} with code!`;
+      sections[0]=title;
+    }
     if(prices.length)sections.push(prices.join('\n'));
     const promotions=[],codes=new Map(),limits=new Set();
     const couponText=coupon=>finite(coupon.percent)?`${number(coupon.percent)}% off`: `${money(coupon.amount)} off`;
@@ -93,6 +113,17 @@ globalThis.EbayShare = (() => {
     for(const [code,scope] of codes)promotionSection.push(`🏷️ ${scope==='Discount'?'Use discount code':scope+' code'}: ${code}`);
     promotionSection.push(...promotions,...limits);
     if(promotions.length)promotionSection.push('Estimates assume offer eligibility; check the terms on eBay.');
+    if(mixed) {
+      if(average.offer?.code&&!codes.has(clean(average.offer.code)))promotionSection.push(`🏷️ Mixed bulk offer code: ${clean(average.offer.code)}`);
+      for(const coupon of [...(average.coupons||[]),average.offer?.coupon]) {
+        if(coupon?.code&&!codes.has(clean(coupon.code))&&!promotionSection.some(line=>line.endsWith(`: ${clean(coupon.code)}`))) {
+          promotionSection.push(`🏷️ Mixed average discount code: ${clean(coupon.code)}`);
+        }
+      }
+    }
+    const usesCode=promotionSection.some(line=>line.startsWith('🏷️'));
+    const reminder='Remember to use the code at checkout!';
+    if(usesCode)promotionSection.push(`❗ ${reminder}`);
     if(promotionSection.length)sections.push(promotionSection.join('\n'));
     const notices=[];
     if((hasSingle&&(single.shippingUnknown||!finite(row.total)&&!finite(row.postage)))||(hasBulk&&bulk.shippingUnknown))notices.push('🚚 Delivery cost is unknown; estimates exclude unknown charges.');
@@ -106,7 +137,7 @@ globalThis.EbayShare = (() => {
       footer.push(`Prices checked: ${checked}.`);
     }
     footer.push(disclaimer);sections.push(footer.join('\n'));
-    return {url,title,text:completeText(sections.join('\n\n'),url),attributes:info};
+    return {url,title,text:completeText(sections.join('\n\n'),url),attributes:info,prices,reminder:usesCode?reminder:null};
   }
 
   function destinations(deal, text) {
@@ -133,11 +164,14 @@ globalThis.EbayShare = (() => {
       @keyframes finder-share-pulse { 50% { opacity: .7; } }
     }
 
+    .finder-share-pricing > *{display:block;white-space:pre-line}
+    .finder-share-pricing > strong:first-child{font-size:16px}
+    .finder-share-pricing > strong:last-child{color:#a12614}
     .finder-share-popover{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:390px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;padding:16px;border:1px solid #aab7c7;border-radius:12px;background:#fff;color:#18212f;box-shadow:0 8px 32px #17365d44;font:13px/1.5 system-ui;white-space:normal;overflow-wrap:anywhere;text-align:left}
     .finder-share-popover *{box-sizing:border-box}.finder-share-popover [hidden]{display:none!important}.finder-share-popover h2{margin:0;font-size:18px;color:#17365d}.finder-share-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.finder-share-popover p{margin:8px 0}.finder-share-popover label{display:block;margin:12px 0 5px;font-weight:650}.finder-share-popover textarea{display:block;width:100%;min-height:150px;resize:vertical;padding:9px;border:1px solid #aab7c7;border-radius:6px;background:#fff;color:#18212f;font:13px/1.5 system-ui}.finder-share-url{display:block;padding:8px;border:1px solid #d7e1ed;border-radius:6px;background:#f4f7fb;color:#17365d;font:12px system-ui;user-select:all}.finder-share-actions,.finder-share-destinations{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.finder-share-popover button,.finder-share-destinations a{display:inline-block;min-height:32px;padding:6px 10px;border:1px solid #aab7c7;border-radius:6px;background:#f4f7fb;color:#17365d;font:600 12px/1.5 system-ui;text-decoration:none;cursor:pointer}.finder-share-destinations a:hover,.finder-share-popover button:hover{background:#e6eff9}.finder-share-popover button:disabled{opacity:.55;cursor:wait}.finder-share-status a{color:#205ba0;text-decoration:underline}.finder-share-popover :focus-visible{outline:3px solid #2563eb;outline-offset:2px}.finder-share-note,.finder-share-status{font-size:12px;color:#52667b}.finder-share-status:empty{display:none}
   `;
 
-  function open(button, deal, row, format, fallback) {
+  function open(button, deal, row, format, fallback, pricing) {
     if (active?.button === button) { close(); return; }
     close();
     const root = button.getRootNode();
@@ -153,6 +187,18 @@ globalThis.EbayShare = (() => {
     const exit = document.createElement('button');exit.type='button';exit.textContent='Close';
     heading.append(title,exit);
     const intro = document.createElement('p');intro.className='finder-share-note';intro.textContent='Edit your message, then choose where to share. You review and post or send on that platform.';
+    const pricePreview=document.createElement('div');
+    const primary=document.createElement('strong');
+    const secondary=document.createElement('small');
+    const checkout=document.createElement('strong');
+    pricePreview.className='finder-share-pricing';
+    pricePreview.append(primary,secondary,checkout);
+    function updatePricing() {
+      primary.textContent=deal.prices[0]||'';
+      secondary.textContent=deal.prices.slice(1).join('\n');
+      checkout.textContent=deal.reminder||'';
+    }
+    updatePricing();
     const label = document.createElement('label');label.textContent='Your message';
     const draft = document.createElement('textarea');draft.value=deal.text;draft.maxLength=4000;draft.setAttribute('aria-label','Your message');
     label.append(draft);
@@ -216,7 +262,7 @@ globalThis.EbayShare = (() => {
       }
     }
     draft.addEventListener('input',()=>{edited=true;update();});update();
-    popup.append(style,heading,intro,label,url,actions,socials,note,status,aiNote,enableAI,applyAI);
+    popup.append(style,heading,intro,pricePreview,label,url,actions,socials,note,status,aiNote,enableAI,applyAI);
     root.append(popup);popup.showPopover();button.setAttribute('aria-expanded','true');
     function position() {
       const rect=button.getBoundingClientRect(),bounds=popup.getBoundingClientRect();
@@ -251,9 +297,9 @@ globalThis.EbayShare = (() => {
         } else if(response?.state==='downloading') {
           aiNote.textContent='Chrome is downloading the local model. This post is ready; future posts can use extracted details once it is available.';
         } else if(response?.state==='available'&&response.attributes&&Object.keys(response.attributes).length) {
-          const improved=prepare(row,format,fallback,response.attributes);
+          const improved=prepare(row,format,fallback,response.attributes,pricing);
           aiNote.textContent='Product details extracted on this device. Review them before sharing.';
-          const apply=()=>{deal=improved;draft.value=improved.text;update();applyAI.hidden=true;position();};
+          const apply=()=>{deal=improved;draft.value=improved.text;updatePricing();update();applyAI.hidden=true;position();};
           if(!edited&&!shared)apply();
           else {applyAI.hidden=false;applyAI.addEventListener('click',apply);}
         } else {
@@ -270,13 +316,13 @@ globalThis.EbayShare = (() => {
     }
   }
   function close() {active?.dismiss();}
-  function button(row, format, fallback) {
+  function button(row, format, fallback, getPricing) {
     // Build the draft only on click, not for every rendered variant.
     if (!dealUrl(row,fallback) || row.hiddenPreview) return null;
     const control=document.createElement('button');control.type='button';control.className='finder-share-button';control.textContent='Share deal';
     control.setAttribute('aria-label',`Share deal: ${clean(row.label || row.title || 'listing')}`);
     control.setAttribute('aria-haspopup','dialog');control.setAttribute('aria-expanded','false');
-    control.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const deal=prepare(row,format,fallback);if(deal)open(control,deal,row,format,fallback);});
+    control.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const pricing=getPricing?.()||{};const deal=prepare(row,format,fallback,{},pricing);if(deal)open(control,deal,row,format,fallback,pricing);});
     return control;
   }
   globalThis.EbayRuntime?.onDispose?.(close);

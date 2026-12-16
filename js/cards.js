@@ -167,7 +167,7 @@ globalThis.EbayCards = (() => {
       const wrapper=document.createElement('article');wrapper.className=card.className;
       card.className='listing-content';wrapper.append(card);card=wrapper;
     }
-    const share = globalThis.EbayShare?.button(row,format,options.url);
+    const share = globalThis.EbayShare?.button(row,format,options.url,()=>photoAverages.get(card));
     const cacheActions=card.querySelector('.listing-cache-actions');
     const footer=document.createElement('div');footer.className='finder-entry-actions';
     if(cacheActions)footer.append(cacheActions);

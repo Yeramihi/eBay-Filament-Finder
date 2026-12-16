@@ -162,3 +162,19 @@ test('an already-copied fallback post is preserved when local extraction finishe
  resolve({state:'available',attributes:{brand:'SUNLU',filamentType:'PLA'}});await new Promise(done=>setTimeout(done,0));
  assert.equal(h.draft().value,original);assert.equal(h.find('Replace with extracted details').hidden,false);
 });
+
+test('selected sort leads the post and only a code used for that price reaches the headline',()=>{
+  const api=setup();
+  const offer={...row,postage:0,total:10,bannerOffer:{pay:3,free:1,spools:4,factor:.75,code:'BULK',maxSaving:1,currency:'GBP'}};
+  const prepare=(sortKey,average)=>api.prepare(offer,format,undefined,{}, {locale:'en-GB',sortKey,average});
+  const bulk=prepare('spool');
+  assert.match(bulk.title,/£9\.75 with code!$/);
+  assert.match(bulk.prices[0],/buy 4, £39\.00 total/);
+  assert.match(bulk.text,/Remember to use the code at checkout!/);
+  const individual=prepare('total');
+  assert.match(individual.prices[0],/£10\.00/);
+  assert.doesNotMatch(individual.title,/with code/);
+  const mixed=prepare('average',{amount:9.5,currency:'GBP',count:3,offer:{quantity:4,identical:true,code:'BULK'}});
+  assert.match(mixed.title,/£9\.50 with code!$/);
+  assert.match(mixed.prices[0],/across 3 matching variants \(buy 4 items of the same variant\)/);
+});
