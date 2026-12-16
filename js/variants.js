@@ -589,8 +589,8 @@ globalThis.EbayVariants = (() => {
   }
   const priceCollator = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
   function comparePrice(a,b,key,ascending) {
-    const av = key === 'total' ? perKg(a,totalEstimate(a).amount) : a[key];
-    const bv = key === 'total' ? perKg(b,totalEstimate(b).amount) : b[key];
+    const av = key === 'total' ? perKg(a,totalEstimate(a).amount) : key === 'individualItem' ? totalEstimate(a).amount : a[key];
+    const bv = key === 'total' ? perKg(b,totalEstimate(b).amount) : key === 'individualItem' ? totalEstimate(b).amount : b[key];
     const known = value => typeof value === 'number' && Number.isFinite(value);
     if (known(av) !== known(bv)) return known(av) ? -1 : 1;
     const order = String(a.currency).localeCompare(String(b.currency)) || (known(av) ? av-bv : 0);

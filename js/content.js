@@ -197,7 +197,7 @@
     });
     const input = root.querySelector("input");
     const status = root.querySelector(".status");
-    const syncSort = EbayCards.controls(root,[['label','Variant'],['total','Individual price/kg'],['spool','Bulk price/kg*']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();});
+    const syncSort = EbayCards.controls(root,[['label','Variant'],['total','Individual price/kg'],['individualItem','Individual price per item'],['spool','Bulk price/kg*']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();});
     const collator = new Intl.Collator(undefined, {
       sensitivity: "base",
       numeric: true
@@ -231,7 +231,7 @@
       const average = EbayVariants.matchingAverage(visible);
       visible.sort((a, b) => {
         if (sortKey === 'spool') return EbayVariants.compareSpool(a,b,ascending);
-        if (['amount','postage','total'].includes(sortKey)) return EbayVariants.comparePrice(a,b,sortKey,ascending);
+        if (['amount','postage','total','individualItem'].includes(sortKey)) return EbayVariants.comparePrice(a,b,sortKey,ascending);
 
         const result = collator.compare(a.label, b.label);
         return (ascending ? result : -result) || collator.compare(a.title || '',b.title || '');
@@ -305,7 +305,7 @@
       render();
     });
     function applySavedSort(saved) {
-      if (!saved || !['label','amount','postage','total','spool'].includes(saved.key) || typeof saved.ascending !== 'boolean') return;
+      if (!saved || !['label','amount','postage','total','individualItem','spool'].includes(saved.key) || typeof saved.ascending !== 'boolean') return;
       sortKey = ['amount','postage'].includes(saved.key) ? 'total' : saved.key; ascending = saved.ascending; render();
     }
     EbayDock.onSortChange(saved => {

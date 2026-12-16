@@ -260,7 +260,7 @@ globalThis.EbayCards = (() => {
     const identity=key==='title'||key==='label';
     summary.classList.toggle('identity-sort',identity);value.hidden=identity;
     const selected=fields.find(field=>field.classList.contains('field')&&(field.dataset.sortField===key||field.dataset.sortAlias===key));
-    const labels={total:'Individual price/kg',spool:'Bulk price/kg*',average:'Mixed bulk price/kg'};
+    const labels={individualItem:'Individual price per item',total:'Individual price/kg',spool:'Bulk price/kg*',average:'Mixed bulk price/kg'};
     value.textContent=identity?'':selected?.dataset.summaryText||`${labels[key]||'Price'}: Unknown`;
   }
   const averageStates = new WeakMap();
@@ -485,7 +485,7 @@ globalThis.EbayCards = (() => {
       }
     } catch { /* Retain the placeholder for malformed image URLs. */ }}
     const fields=[];
-    function field(label,value,tooltip,estimate=false){if(!value)return;const span=document.createElement('span');span.className='field'+(['Listing','Variant'].includes(label)?' identity-field':'')+(estimate?' estimate':'');span.dataset.sortField=({'Listing':'title','Variant':'label','Individual purchase':'total','Bulk purchase*':'spool'})[label]||'';if(row.singleItem&&label==='Listing')span.dataset.sortAlias='label';span.textContent=`${({'Individual purchase':'Individual price/kg','Bulk purchase*':'Bulk price/kg*'})[label]||label}: ${value}`;span.dataset.summaryText=span.textContent;fields.push(span.textContent+(tooltip&&tooltip!==span.textContent?`\n${tooltip}`:''));if(tooltip)EbayCards.tooltip(span,tooltip);item.append(span);}
+    function field(label,value,tooltip,estimate=false){if(!value)return;const span=document.createElement('span');span.className='field'+(['Listing','Variant'].includes(label)?' identity-field':'')+(estimate?' estimate':'');span.dataset.sortField=({'Listing':'title','Variant':'label','Individual purchase':'total','Individual price per item':'individualItem','Bulk purchase*':'spool'})[label]||'';if(row.singleItem&&label==='Listing')span.dataset.sortAlias='label';span.textContent=`${({'Individual purchase':'Individual price/kg','Bulk purchase*':'Bulk price/kg*'})[label]||label}: ${value}`;span.dataset.summaryText=span.textContent;fields.push(span.textContent+(tooltip&&tooltip!==span.textContent?`\n${tooltip}`:''));if(tooltip)EbayCards.tooltip(span,tooltip);item.append(span);}
     if(search||row.singleItem)field('Listing',row.title||row.label);
     if(!row.singleItem)field('Variant',row.label);
     if(row.isAuction)field('Sale type','Auction — current bid; final price may change');
@@ -501,6 +501,7 @@ globalThis.EbayCards = (() => {
       fields.push(node.textContent);weightNodes.add(node);item.append(node);
     }
     field('Individual purchase',EbayVariants.displayPerKg(row,format),EbayVariants.priceTooltip(row));
+    field('Individual price per item',EbayVariants.displayTotal(row,format),EbayVariants.priceTooltip(row));
     const coupon=EbayVariants.totalEstimate(row).coupon;if(coupon)field(coupon.source==='subtitle' ? 'Advertised coupon' : 'Coupon',`−${EbayVariants.couponLabel(coupon)}`,EbayVariants.priceTooltip(row));
     field('Bulk purchase*',EbayVariants.displayPerKg(row,format,true),EbayVariants.spoolTooltip(row,EbayVariants.spoolEstimate(row)),true);
     field('Offer',EbayVariants.spoolLabel(row),EbayVariants.spoolTooltip(row,EbayVariants.spoolEstimate(row)));
@@ -516,6 +517,7 @@ globalThis.EbayCards = (() => {
     for(const [key,text] of [
       ['label',(row.cached?'[Cached] ':'')+(row.label||row.title||'Listing')],
       ['total',EbayVariants.displayPerKg(row,format)],
+      ['individualItem',EbayVariants.displayTotal(row,format)+'/item'],
       ['spool',EbayVariants.displayPerKg(row,format,true)]
     ]){
       if(compact.childNodes.length)compact.append(document.createTextNode(' → '));

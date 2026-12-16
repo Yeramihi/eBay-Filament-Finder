@@ -59,7 +59,7 @@
   EbayDock.setCompact(true);
   EbayDock.setAutoCollapsed(!EbaySearchHasFilament());
   EbayDock.mount(host);
-  const syncSort = EbayCards.controls(root,[['title','Listing'],['label','Variant'],['total','Individual price/kg'],['spool','Bulk price/kg*'],['average','Mixed bulk price/kg']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();}, updateCompactWidth);
+  const syncSort = EbayCards.controls(root,[['title','Listing'],['label','Variant'],['total','Individual price/kg'],['individualItem','Individual price per item'],['spool','Bulk price/kg*'],['average','Mixed bulk price/kg']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();}, updateCompactWidth);
   const previousPage = root.querySelector('.finder-previous-page');
   const nextPage = root.querySelector('.finder-next-page');
   const pageNumber = root.querySelector('.finder-page-number');
@@ -265,7 +265,7 @@
           collator.compare(a.title || '',b.title || '');
       }
       if (sortKey === 'spool') return EbayVariants.compareSpool(a,b,ascending);
-      if (['amount','postage','total'].includes(sortKey)) return EbayVariants.comparePrice(a,b,sortKey,ascending);
+      if (['amount','postage','total','individualItem'].includes(sortKey)) return EbayVariants.comparePrice(a,b,sortKey,ascending);
       const order = collator.compare(a[sortKey],b[sortKey]);
       return (ascending ? order : -order) || collator.compare(a.title || '',b.title || '') || collator.compare(a.label || '',b.label || '');
     },()=>generation===renderGeneration);
@@ -926,7 +926,7 @@
     });
   }
   function applySavedSort(saved) {
-    if (!saved || !['title','label','amount','postage','total','spool','average'].includes(saved.key) || typeof saved.ascending !== 'boolean') return;
+    if (!saved || !['title','label','amount','postage','total','individualItem','spool','average'].includes(saved.key) || typeof saved.ascending !== 'boolean') return;
     sortKey = ['amount','postage'].includes(saved.key) ? 'total' : saved.key; ascending = saved.ascending; render();
   }
   EbayDock.onSortChange(saved => {
