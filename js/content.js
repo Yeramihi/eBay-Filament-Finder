@@ -197,7 +197,7 @@
     });
     const input = root.querySelector("input");
     const status = root.querySelector(".status");
-    const syncSort = EbayCards.controls(root,[['label','Variant'],['total','Individual purchase'],['spool','Bulk purchase*']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();});
+    const syncSort = EbayCards.controls(root,[['label','Variant'],['total','Individual price/kg'],['spool','Bulk price/kg*']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();});
     const collator = new Intl.Collator(undefined, {
       sensitivity: "base",
       numeric: true

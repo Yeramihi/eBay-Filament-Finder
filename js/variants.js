@@ -258,6 +258,13 @@ globalThis.EbayVariants = (() => {
     return {amount:Math.round((row.amount - saving + (hasPostage ? row.postage : 0)) * 100) / 100,
       saving,coupon,shippingUnknown:!hasPostage};
   }
+  function perKg(row,amount) {
+    return Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0&&Number.isFinite(amount) ? amount/row.spoolWeightKg : null;
+  }
+  function displayPerKg(row,format,bulk=false) {
+    const estimate=bulk?spoolEstimate(row):totalEstimate(row),amount=perKg(row,estimate.amount);
+    return amount===null?'Weight unavailable':format({...row,amount,approximate:row.approximate||row.totalApproximate})+'/kg'+(estimate.shippingUnknown?' ⚠':'');
+  }
   function displayTotal(row, format) {
     const estimate = totalEstimate(row);
     if (estimate.coupon) return format({...row,amount:estimate.amount,approximate:row.totalApproximate || row.approximate}) +
@@ -529,7 +536,7 @@ globalThis.EbayVariants = (() => {
   const spoolSortRows = new WeakMap();
   function compareSpool(a,b,ascending) {
     function sortable(row) {
-      const amount = spoolEstimate(row).amount;
+      const amount = perKg(row,spoolEstimate(row).amount);
       let cached = spoolSortRows.get(row);
       if (!cached || cached.spool !== amount) {
         cached = {spool:amount,currency:row.currency,title:row.title,label:row.label};
@@ -569,7 +576,9 @@ globalThis.EbayVariants = (() => {
       (priced.length * offer.spools)) / 100 : null;
     const discountedAverage=Math.round(estimates.reduce((sum,{estimate})=>sum+Math.round(estimate.amount*100),0)/estimates.length)/100;
     const coupons=[...new Map(estimates.filter(({estimate})=>estimate.coupon).map(({estimate})=>[JSON.stringify(estimate.coupon),estimate.coupon])).values()];
-    return {amount:offerAverage ?? discountedAverage,baseAmount:amount,coupons,shippingUnknown:estimates.some(({estimate})=>estimate.shippingUnknown),perVariant:!compatible,currency:available[0].currency,count:available.length,
+    const weightsKnown=available.every(row=>Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0);
+    const pricePerKg=weightsKnown?estimates.reduce((sum,{estimate})=>sum+estimate.amount,0)/available.reduce((sum,row)=>sum+row.spoolWeightKg,0):null;
+    return {pricePerKg,amount:offerAverage ?? discountedAverage,baseAmount:amount,coupons,shippingUnknown:estimates.some(({estimate})=>estimate.shippingUnknown),perVariant:!compatible,currency:available[0].currency,count:available.length,
       approximate:available.some(row => row.approximate||row.totalApproximate||row.postageApproximate),
       offer:compatible ? {quantity:offer.spools,identical:offer.identical,
         average:offerAverage,
@@ -580,8 +589,8 @@ globalThis.EbayVariants = (() => {
   }
   const priceCollator = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
   function comparePrice(a,b,key,ascending) {
-    const av = key === 'total' && applicableCoupon(a) ? totalEstimate(a).amount : a[key];
-    const bv = key === 'total' && applicableCoupon(b) ? totalEstimate(b).amount : b[key];
+    const av = key === 'total' ? perKg(a,totalEstimate(a).amount) : a[key];
+    const bv = key === 'total' ? perKg(b,totalEstimate(b).amount) : b[key];
     const known = value => typeof value === 'number' && Number.isFinite(value);
     if (known(av) !== known(bv)) return known(av) ? -1 : 1;
     const order = String(a.currency).localeCompare(String(b.currency)) || (known(av) ? av-bv : 0);
@@ -618,7 +627,8 @@ globalThis.EbayVariants = (() => {
         .map(node=>node.content || node.textContent || '');
       const frame=source.querySelector('iframe#desc_ifr, iframe[src*="ebaydesc.com"]');
       try {if(frame?.contentDocument?.body) descriptions.push(frame.contentDocument.body.textContent);} catch { /* Cross-origin descriptions are read by the worker. */ }
-      return {relevant:hasFilamentText([title,...descriptions].join(' ')),descriptionUrl:frame?.src || frame?.getAttribute('data-src') || ''};
+      const description=[...descriptions,...Array.from(source.querySelectorAll('#desc_div, #ds_div, #viTabs_0_is, .x-item-description, [itemprop="description"]')).map(node=>node.innerText||node.textContent||'')].join(' ').replace(/\s+/g,' ').trim();
+      return {relevant:hasFilamentText([title,description].join(' ')),description,descriptionUrl:frame?.src || frame?.getAttribute('data-src') || ''};
     }
     const title=[...source.matchAll(/<(?:title|h1)\b[^>]*>([\s\S]*?)<\/(?:title|h1)\s*>/gi)].map(match=>text(match[1]));
     const descriptions=[...source.matchAll(/<(?:div|section)\b[^>]*\bid\s*=\s*["'](?:desc_div|ds_div|viTabs_0_is)["'][^>]*>([\s\S]*?)<\/(?:div|section)>/gi)].map(match=>text(match[1]));
@@ -955,5 +965,5 @@ globalThis.EbayVariants = (() => {
     const title=/<h[12]\b[^>]*data-testid\s*=\s*(?:"dp-error-banner-container-title-[^"]*"|'dp-error-banner-container-title-[^']*'|dp-error-banner-container-title-[^\s>]+)[^>]*>([\s\S]*?)<\/h[12]\s*>/i.exec(markup);
     return !!title && /^we looked everywhere!?$/i.test(title[1].replace(/<[^>]*>/g,' ').trim()) && /looks like this page is missing\./i.test(markup.slice(title.index,title.index+1500).replace(/<[^>]*>/g,' '));
   }
-  return { getBannerOffer,withBannerOffers,isMissingListing, couponLabel, matchingAverage, trimPriceNote, withVolumePricing, spoolLabel, totalEstimate, getCoupon, compareSpool, formatCurrency, spoolEstimate, spoolTooltip, displaySpool, displayTotal, priceTooltip, getPostage, withPostage, comparePrice, getRows, getSingleItemRows, isAuctionListing, hasFilamentText, listingFilamentInfo, ambiguousFilamentTypes, formatQueryInput, attachQueryFormatting, normalizeSearchText, queryError, attachQueryValidation, attachClearInput, terms, matches };
+  return { perKg,displayPerKg,getBannerOffer,withBannerOffers,isMissingListing, couponLabel, matchingAverage, trimPriceNote, withVolumePricing, spoolLabel, totalEstimate, getCoupon, compareSpool, formatCurrency, spoolEstimate, spoolTooltip, displaySpool, displayTotal, priceTooltip, getPostage, withPostage, comparePrice, getRows, getSingleItemRows, isAuctionListing, hasFilamentText, listingFilamentInfo, ambiguousFilamentTypes, formatQueryInput, attachQueryFormatting, normalizeSearchText, queryError, attachQueryValidation, attachClearInput, terms, matches };
 })();

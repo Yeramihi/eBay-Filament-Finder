@@ -59,7 +59,7 @@
   EbayDock.setCompact(true);
   EbayDock.setAutoCollapsed(!EbaySearchHasFilament());
   EbayDock.mount(host);
-  const syncSort = EbayCards.controls(root,[['title','Listing'],['label','Variant'],['total','Individual purchase'],['spool','Bulk purchase*'],['average','Mixed bulk average']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();}, updateCompactWidth);
+  const syncSort = EbayCards.controls(root,[['title','Listing'],['label','Variant'],['total','Individual price/kg'],['spool','Bulk price/kg*'],['average','Mixed bulk price/kg']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();}, updateCompactWidth);
   const previousPage = root.querySelector('.finder-previous-page');
   const nextPage = root.querySelector('.finder-next-page');
   const pageNumber = root.querySelector('.finder-page-number');
@@ -250,8 +250,8 @@
         // Compare only the primary price before applying the secondary price;
         // title/variant tie-breakers belong after both numeric comparisons.
         const primary = EbayVariants.comparePrice(
-          {currency:a.currency,average:averages.get(a.url)?.amount},
-          {currency:b.currency,average:averages.get(b.url)?.amount},'average',ascending);
+          {currency:a.currency,average:averages.get(a.url)?.pricePerKg},
+          {currency:b.currency,average:averages.get(b.url)?.pricePerKg},'average',ascending);
         // Suppress compareSpool's default title-first tie-breaker so variant
         // name is the third level, in the selected direction.
         const secondary = primary ? 0 : EbayVariants.compareSpool(
