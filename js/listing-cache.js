@@ -184,6 +184,8 @@ globalThis.EbayListingCache = (() => {
   const searchSessions=new Map();
   async function releaseSearchSession(id){const pending=searchSessions.get(id);searchSessions.delete(id);try{const active=await pending;if(EbayShareAttributes.releaseSession)await EbayShareAttributes.releaseSession(active);else await active?.destroy?.();}catch{}}
   async function enrichVisible(requests,scope='default') {
+    const generation=EbayShareAttributes.getStatus?.().generation;
+    const current=()=>generation===EbayShareAttributes.getStatus?.().generation;
     if(EbayShareAttributes.getStatus?.().stopped)return {stopped:true};
     const config=(await EbayShareAttributes.getLimits()).search;
     requests=requests.slice(0,config.records*config.sessions);
@@ -193,11 +195,12 @@ globalThis.EbayListingCache = (() => {
       const row=item?.rows?.find(row=>String(row.id??'')===String(wanted.id??'')&&row.label===wanted.label);
       return row?[{...row,url:item.url}]:[];
     });
-    if(config.sessions>1)return processRecords(records,{mode:'search'});
+    if(!current())return {cancelled:true};
+    if(config.sessions>1)return processRecords(records,{mode:'search',current});
     if(!searchSessions.has(scope))searchSessions.set(scope,EbayShareAttributes.newSession());
     const active=await searchSessions.get(scope);
     if(!active){searchSessions.delete(scope);return {completed:0};}
-    const result=await processRecords(records,{session:active,mode:'search'});
+    const result=await processRecords(records,{session:active,mode:'search',current});
     if(!result.completed)await releaseSearchSession(scope);
     return result;
   }

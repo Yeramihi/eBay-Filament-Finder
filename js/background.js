@@ -27,7 +27,10 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   }
 
   if(message?.type==='finder-ai-terminate'&&sender.id===chrome.runtime.id&&chrome.runtime.getManifest().version_name?.endsWith('-dev')) {
-    (async()=>{const result=await EbayShareAttributes.terminateAll();
+    (async()=>{
+      const tabs=await chrome.tabs.query({url:['https://*.ebay.co.uk/*','https://*.ebay.com/*']});
+      await Promise.allSettled(tabs.map(tab=>chrome.tabs.sendMessage(tab.id,{type:'finder-ai-terminated'})));
+      const result=await EbayShareAttributes.terminateAll();
       const listing=/^https:\/\/(?:www\.)?ebay\.(?:co\.uk|com)\/itm\//.test(sender.url||'')?sender.url:null;
       await EbayListingCache.resetAiWork(listing);return {...result,restartedListing:!!listing};
     })().then(respond,error=>respond({error:error.message}));return true;

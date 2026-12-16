@@ -393,6 +393,7 @@ globalThis.EbayCards = (() => {
       stopAI.title='Cancel existing sessions and queued work. On a listing page, immediately restart analysis for this listing.';
       analysisStatus.after(stopAI);
       stopAI.addEventListener('click',async()=>{
+        root.dispatchEvent(new Event('finder-ai-terminated'));
         stopAI.disabled=true;
         try{await EbayRuntime.sendMessage({type:'finder-ai-terminate'});await updateAnalysisStatus();}
         finally{stopAI.disabled=false;}

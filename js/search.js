@@ -59,7 +59,7 @@
   EbayDock.setCompact(true);
   EbayDock.setAutoCollapsed(!EbaySearchHasFilament());
   EbayDock.mount(host);
-  const syncSort = EbayCards.controls(root,[['title','Listing'],['label','Variant'],['total','Individual price/kg'],['individualItem','Individual price per item'],['spool','Bulk price/kg*'],['average','Mixed bulk price/kg']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();}, updateCompactWidth);
+  const syncSort = EbayCards.controls(root,[['title','Listing'],['label','Variant'],['total','Individual price/kg'],['individualItem','Individual price per item'],['spool','Bulk price/kg*'],['average','Mixed bulk price/kg']],(key,direction)=>{requestAi();sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();}, updateCompactWidth);
   const previousPage = root.querySelector('.finder-previous-page');
   const nextPage = root.querySelector('.finder-next-page');
   const pageNumber = root.querySelector('.finder-page-number');
@@ -203,7 +203,11 @@
       EbayCards.updateSort(entry,context.sortKey);
     });
   let renderGeneration = 0, disposed=false;
-  let llmBatchRunning=false;
+  let llmBatchRunning=false,llmAutoSuppressed=false;
+  function suppressAi(){llmAutoSuppressed=true;}
+  function requestAi(){llmAutoSuppressed=false;llmAttempted.clear();}
+  root.addEventListener('finder-ai-terminated',suppressAi);
+  chrome.runtime.onMessage.addListener(message=>{if(message?.type==='finder-ai-terminated')suppressAi();});
   let llmLimits={records:10,sessions:1};
   function applyLlmLimits(value){const v=value?.search;llmLimits={records:Math.max(1,Math.min(100,Number(v?.records)||10)),sessions:Math.max(1,Math.min(200,Number(v?.sessions)||1))};}
   EbayRuntime.local.get('finder:ai:limits').then(saved=>{applyLlmLimits(saved['finder:ai:limits']);render();});
@@ -295,7 +299,7 @@
     const hiddenSection=root.querySelector('.finder-hidden'),stockSection=root.querySelector('.finder-out-of-stock');
     hiddenSection.hidden=!hiddenEntries.length;hiddenSection.querySelector('summary').textContent=`Hidden (${hiddenEntries.length} listings)`;
     stockSection.hidden=!outOfStock.length;stockSection.querySelector('summary').textContent=`Out of stock variants (${outOfStock.length})`;
-    if(!EbayDock.isCollapsed()&&!llmBatchRunning) {
+    if(!llmAutoSuppressed&&!EbayDock.isCollapsed()&&!llmBatchRunning) {
       const pendingWeights=visible.filter(row=>row.productAttributesVersion!==3&&!llmAttempted.has(llmKey(row))).slice(0,llmLimits.records*llmLimits.sessions);
       if(pendingWeights.length) {
         llmBatchRunning=true;
@@ -637,6 +641,7 @@
   }
 
   async function start({automatic=false}={}) {
+    if(!automatic)requestAi();
     if (running || startBusy || listingActions.size) return;
     startBusy=true;
     try {
@@ -915,6 +920,7 @@
     if (scanMode !== 'background' && (running || visibleJob)) EbayRuntime.sendMessage({type:'visible-scan-cancel'}).catch(() => {});
   });
   function applyFilters() {
+    requestAi();
     const variantValid=validateVariant();
     const listingValid=listingFilter.hidden || validateListing();
     if (!variantValid || !listingValid) return;

@@ -38,7 +38,7 @@ globalThis.EbayShareAttributes = (() => {
   const analysisJobs=new Set();
   function getStatus() {
     const outstandingRecords=[...analysisJobs].reduce((sum,job)=>sum+job.remaining,0);
-    return {stopped,limits,activeSessions,outstandingRecords,queuedRecords:Math.max(0,outstandingRecords-activeRecords),completedRecords,failedRecords,
+    return {generation:epoch,stopped,limits,activeSessions,outstandingRecords,queuedRecords:Math.max(0,outstandingRecords-activeRecords),completedRecords,failedRecords,
       modes:Object.fromEntries(['scan','cache','search','listing','share'].map(mode=>[mode,[...analysisJobs].filter(job=>job.mode===mode).reduce((sum,job)=>sum+job.remaining,0)]))};
   }
 
