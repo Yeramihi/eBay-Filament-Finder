@@ -483,14 +483,17 @@ globalThis.EbayVariants = (() => {
     const hasPostage = typeof row.postage === 'number' && Number.isFinite(row.postage);
     const hasTotal = typeof row.total === 'number' && Number.isFinite(row.total);
     const base = recognised ? row.amount : hasTotal ? row.total : row.amount;
+    let orderTotal;
     const amount = typeof base === 'number' && Number.isFinite(base)
       ? Math.round((recognised ? (() => {
         const spools = offer?.spools || 1;
         const subtotal = offerSubtotal(row,offer);
         const saving = couponSaving(coupon,subtotal);
-        return (subtotal - saving + (hasPostage ? row.postage : 0)) / spools;
+        const total = subtotal - saving + (hasPostage ? row.postage : 0);
+        orderTotal = Math.round(total * 100) / 100;
+        return total / spools;
       })() : base) * 100) / 100 : undefined;
-    const estimate = {amount, recognised, offer, coupon,shippingUnknown:recognised ? !hasPostage : !hasTotal};
+    const estimate = {amount, orderTotal, recognised, offer, coupon,shippingUnknown:recognised ? !hasPostage : !hasTotal};
     spoolEstimates.set(row,{title:row.title,base:row.amount,postage:row.postage,total:row.total,coupon:row.coupon,volumePricing:row.volumePricing,bannerOffer:row.bannerOffer,estimate});
     return estimate;
   }

@@ -1,4 +1,4 @@
-importScripts('variants.js', 'listing-cache.js', 'visible-scanner.js');
+importScripts('variants.js', 'listing-cache.js', 'visible-scanner.js', 'share-attributes.js');
 
 
 async function listingIsFilament(html, sourceTab) {
@@ -18,6 +18,19 @@ async function listingIsFilament(html, sourceTab) {
 
 let hiddenChanges=Promise.resolve();
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (['finder-share-attributes','finder-share-ai-setup'].includes(message?.type) && sender.id===chrome.runtime.id) {
+    (async()=>{
+      const source=new URL(sender.url);
+      if(!/^https:\/\/(?:www\.)?ebay\.(?:co\.uk|com)$/.test(source.origin))throw new Error('Unsupported sharing source.');
+      if(message.type==='finder-share-ai-setup') {
+        await chrome.tabs.create({url:chrome.runtime.getURL('html/share-ai-setup.html')});
+        return {opened:true};
+      }
+      if(typeof message.title!=='string'||typeof message.variant!=='string'||message.title.length>2000||message.variant.length>3000)throw new Error('Invalid product description.');
+      return EbayShareAttributes.extract(message.title,message.variant,message.needed!==false);
+    })().then(respond,()=>respond({state:'unavailable',attributes:null}));
+    return true;
+  }
   if (['finder-page-session-get','finder-page-session-set'].includes(message?.type) && sender.id === chrome.runtime.id) {
     (async()=>{
       const source=new URL(sender.url);
