@@ -8,30 +8,46 @@ globalThis.EbayShareAttributes = (() => {
   const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
   let state='unknown',session=null,creating=null,busy=false;
   const now=()=>globalThis.performance?.now?.() ?? Date.now();
-  let lastTiming=null,scanQueue=Promise.resolve();
+  let lastTiming=null;
+  const urgent=[],background=[];
+  let processing=false;
+  function schedule(task,priority=false) {
+    return new Promise((resolve,reject)=>{
+      (priority?urgent:background).push({task,resolve,reject});
+      drain();
+    });
+  }
+  async function drain() {
+    if(processing)return;
+    processing=true;
+    try {while(urgent.length||background.length){const job=urgent.shift()||background.shift();try{job.resolve(await job.task());}catch(error){job.reject(error);}}}
+    finally{processing=false;}
+  }
+  const extract=(title,variant,needed=true)=>schedule(()=>runExtract(title,variant,needed),true);
   function weightKg(value) {
     const m=String(value||'').trim().match(/^(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|g|grams?|lb|lbs|pounds?|oz)$/i);
     if(!m)return null;
     const n=Number(m[1].replace(',','.')),u=m[2].toLowerCase();
     return n>0?n*(u==='g'||u.startsWith('gram')?.001:u==='oz'?.028349523125:u.startsWith('lb')||u.startsWith('pound')?.45359237:1):null;
   }
-  function enrich(rows) {
+  function enrich(rows,onRow=async()=>{}) {
     const task=async()=>{
       for(const row of rows) {
         const known=row.productAttributes||row.attributes||{};
         const existing=weightKg(row.spoolWeight||known.spoolWeight);
         if(existing)row.spoolWeightKg=existing;
         if(row.productAttributesVersion===1)continue;
-        const response=await extract(row.title||'',row.label||'');
+        const response=await schedule(()=>runExtract(row.title||'',row.label||''));
         if(response.state!=='available')continue;
         row.productAttributes={...response.attributes,...known};
         const kg=weightKg(row.spoolWeight||row.productAttributes.spoolWeight);
         if(kg)row.spoolWeightKg=kg;
         row.productAttributesVersion=1;
+        await onRow(row);
       }
       return rows;
     };
-    const pending=scanQueue.then(task);scanQueue=pending.catch(()=>{});return pending;
+    return task();
   }
   async function availability() {
     try {state=typeof globalThis.LanguageModel?.availability==='function'?await LanguageModel.availability(options):'unavailable';}
@@ -62,7 +78,7 @@ globalThis.EbayShareAttributes = (() => {
     if(result.spoolWeight&&!/^\d+(?:[.,]\d+)?\s*(?:kg|g|grams?|kilograms?|oz|lbs?)$/i.test(result.spoolWeight))delete result.spoolWeight;
     return result;
   }
-  async function extract(title,variant,needed=true) {
+  async function runExtract(title,variant,needed=true) {
     if(!needed)return {state,attributes:null};
     if(busy)return {state:'busy',attributes:null};
     busy=true;

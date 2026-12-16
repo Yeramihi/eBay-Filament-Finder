@@ -228,6 +228,8 @@
       if (generation !== renderGeneration) return;
       const visible = rows.filter(row => EbayVariants.matches(row.label, filters));
 
+      const pending=visible.filter(row=>row.productAttributesVersion!==1).slice(0,24);
+      if(pending.length)EbayRuntime.sendMessage({type:'finder-enrich-visible',rows:pending.map(({id,label})=>({url:location.href,id,label}))}).catch(EbayRuntime.report);
       const average = EbayVariants.matchingAverage(visible);
       visible.sort((a, b) => {
         if (sortKey === 'spool') return EbayVariants.compareSpool(a,b,ascending);
@@ -262,6 +264,17 @@
       syncSort(sortKey,ascending);
     }
 
+    chrome.storage.onChanged.addListener((changes,area)=>{
+      if(area!=='local')return;
+      const key='finder:cache:item:'+location.origin+'/itm/'+location.pathname.match(/\/itm\/(?:[^/]+\/)?(\d+)/)?.[1];
+      const entry=changes[key]?.newValue;
+      if(!entry?.rows)return;
+      for(const row of rows) {
+        const updated=entry.rows.find(r=>String(r.id??'')===String(row.id??'')&&r.label===row.label);
+        if(updated)Object.assign(row,{productAttributes:updated.productAttributes,productAttributesVersion:updated.productAttributesVersion,spoolWeightKg:updated.spoolWeightKg});
+      }
+      render();
+    });
     function updateFilter() {
       filters = EbayVariants.terms(input.value);
       render();

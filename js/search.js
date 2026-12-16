@@ -287,6 +287,8 @@
     const hiddenSection=root.querySelector('.finder-hidden'),stockSection=root.querySelector('.finder-out-of-stock');
     hiddenSection.hidden=!hiddenEntries.length;hiddenSection.querySelector('summary').textContent=`Hidden (${hiddenEntries.length} listings)`;
     stockSection.hidden=!outOfStock.length;stockSection.querySelector('summary').textContent=`Out of stock variants (${outOfStock.length})`;
+    const pendingWeights=visible.filter(row=>row.productAttributesVersion!==1).slice(0,24);
+    if(pendingWeights.length)EbayRuntime.sendMessage({type:'finder-enrich-visible',rows:pendingWeights.map(({url,id,label})=>({url,id,label}))}).catch(EbayRuntime.report);
     const context={averages,sortKey};
     virtualView.set(resultsSection.querySelector('.finder-entries'),entries,context,!entries.length&&showResults ? EbayCards.emptyState({scanning:running,outOfStock:outOfStock.length>0}) : null);
     virtualView.set(unrecognisedSection.querySelector('.finder-entries'),unrecognised,context);
@@ -378,6 +380,19 @@
   // An explicitly opened listing replaces its entire saved variant set.
   // Expired data is also removed from the current results and deduplication set.
   chrome.storage.onChanged.addListener((changes,area)=>{
+    const updates=Object.entries(changes).filter(([key,c])=>key.startsWith('finder:cache:item:')&&c.oldValue?.fetchedAt===c.newValue?.fetchedAt&&c.newValue?.rows);
+    if(area==='local'&&updates.length===Object.keys(changes).length&&updates.length) {
+      const byUrl=new Map(updates.map(([key,c])=>[key.slice('finder:cache:item:'.length),c.newValue]));
+      results=results.map(row=>{
+        const entry=byUrl.get(row.url);
+        if(!entry||entry.fetchedAt!==row.fetchedAt)return row;
+        const updated=entry.rows.find(r=>String(r.id??'')===String(row.id??'')&&r.label===row.label);
+        return updated?{...row,...updated}:row;
+      });
+      render();
+      return;
+    }
+
     if(area!=='local') return;
     for(const [key,change] of Object.entries(changes)) if(key.startsWith('finder:cache:missing:')) {
       const url=key.slice('finder:cache:missing:'.length);

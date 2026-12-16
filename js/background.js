@@ -96,6 +96,11 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       .then(respond,error=>respond({error:error.message}));
     return true;
   }
+  if(message?.type==='finder-enrich-visible'&&sender.id===chrome.runtime.id) {
+    const requests=Array.isArray(message.rows)?message.rows.slice(0,24):[];
+    EbayListingCache.enrichVisible(requests).then(respond,()=>respond({queued:false}));
+    return true;
+  }
   if (message?.type === 'finder-cache-read' && sender.id === chrome.runtime.id) {
     EbayListingCache.getMany(message.urls || []).then(items=>respond({items}),error=>respond({error:error.message}));
     return true;
