@@ -300,7 +300,7 @@
     hiddenSection.hidden=!hiddenEntries.length;hiddenSection.querySelector('summary').textContent=`Hidden (${hiddenEntries.length} listings)`;
     stockSection.hidden=!outOfStock.length;stockSection.querySelector('summary').textContent=`Out of stock variants (${outOfStock.length})`;
     if(!llmAutoSuppressed&&!EbayDock.isCollapsed()&&!llmBatchRunning) {
-      const pendingWeights=visible.filter(row=>row.productAttributesVersion!==3&&!llmAttempted.has(llmKey(row))).slice(0,llmLimits.records*llmLimits.sessions);
+      const pendingWeights=visible.filter(row=>row.productAttributesVersion!==4&&!llmAttempted.has(llmKey(row))).slice(0,llmLimits.records*llmLimits.sessions);
       if(pendingWeights.length) {
         llmBatchRunning=true;
         for(const row of pendingWeights)llmAttempted.add(llmKey(row));
@@ -410,16 +410,16 @@
         const entry=updates.get(key);
         if(!entry||Number.isFinite(row.fetchedAt)&&entry.fetchedAt<row.fetchedAt)return row;
         const updated=entry.rows.find(r=>String(r.id??'')===String(row.id??'')&&r.label===row.label);
-        if(!updated||updated.productAttributesVersion!==3||
-          (row.productAttributesVersion===3&&row.packWeightKg===updated.packWeightKg&&row.spoolWeightKg===updated.spoolWeightKg&&JSON.stringify(row.productAttributes)===JSON.stringify(updated.productAttributes)))return row;
+        if(!updated||updated.productAttributesVersion!==4||
+          (row.productAttributesVersion===4&&row.packWeightKg===updated.packWeightKg&&row.spoolWeightKg===updated.spoolWeightKg&&JSON.stringify(row.productAttributes)===JSON.stringify(updated.productAttributes)))return row;
         enriched=true;
         // Replace the row identity so the virtual view rebuilds its price fields.
-        return {...row,productAttributes:updated.productAttributes,productAttributesVersion:3,spoolWeightKg:updated.spoolWeightKg,packWeightKg:updated.packWeightKg};
+        return {...row,productAttributes:updated.productAttributes,productAttributesVersion:4,spoolWeightKg:updated.spoolWeightKg,packWeightKg:updated.packWeightKg};
       });
       if(enriched) {
         cacheRevision++;
         render();
-        if([...updates.values()].every(entry=>entry.rows.some(row=>row.productAttributesVersion===3)))return;
+        if([...updates.values()].every(entry=>entry.rows.some(row=>row.productAttributesVersion===4)))return;
       }
     }
 

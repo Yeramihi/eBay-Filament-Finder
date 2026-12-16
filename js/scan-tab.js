@@ -70,7 +70,8 @@
         if(signature!==lastSignature){lastSignature=signature;stableSince=Date.now();}
         if(Date.now()-stableSince>=1500){
           show(`Saving ${rows.length} variants…`);
-          const response=await report({status:'ready',rows});
+          const info=EbayVariants.listingFilamentInfo(document);
+          const response=await report({status:'ready',rows:rows.map(row=>({...row,listingDescription:info.description||'',listingDescriptionUrl:info.descriptionUrl}))});
           if(response?.rows && !ended){waiting=true;clearInterval(timer);show('Listing scanned. Waiting for the next listing…');}
           else if(response?.status==='paused')show(response.detail,true);
           else if(response?.cancelled){ended=true;show(response.error);clearInterval(timer);}

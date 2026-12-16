@@ -1,4 +1,4 @@
-importScripts('variants.js', 'listing-cache.js', 'visible-scanner.js', 'share-attributes.js');
+importScripts('description.js','variants.js', 'listing-cache.js', 'visible-scanner.js', 'share-attributes.js');
 
 
 async function listingIsFilament(html, sourceTab) {
@@ -22,7 +22,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if(message?.type==='finder-ai-inspect'&&sender.id===chrome.runtime.id&&chrome.runtime.getManifest().version_name?.endsWith('-dev')){
     const row=message.row;
     if(!row||typeof row.title!=='string'||typeof row.label!=='string'){respond({error:'Invalid variant data.'});return;}
-    EbayShareAttributes.debugAnalyze({title:row.title,label:row.label,listingDescription:typeof row.listingDescription==='string'?row.listingDescription:''}).then(respond,error=>respond({error:error.message}));
+    EbayDescription.enrich([row]).then(([complete])=>EbayShareAttributes.debugAnalyze(complete)).then(respond,error=>respond({error:error.message}));
     return true;
   }
 
@@ -45,7 +45,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         return {opened:true};
       }
       if(typeof message.title!=='string'||typeof message.variant!=='string'||message.title.length>2000||message.variant.length>3000)throw new Error('Invalid product description.');
-      return EbayShareAttributes.extract(message.title,message.variant,message.needed!==false);
+      const [row]=await EbayDescription.enrich([{title:message.title,label:message.variant,listingDescription:message.listingDescription||'',listingDescriptionUrl:message.listingDescriptionUrl}]);
+      return EbayShareAttributes.extract(row.title,row.label,message.needed!==false,row.listingDescription);
     })().then(respond,()=>respond({state:'unavailable',attributes:null}));
     return true;
   }
@@ -202,7 +203,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     } catch {
       coupon = EbayVariants.getCoupon(html);
     }
-    const result = { rows: EbayVariants.withPostage(EbayVariants.withBannerOffers(EbayVariants.withVolumePricing(rows,[html]),[html]), EbayVariants.getPostage(html)).map(row => ({...row,isAuction:EbayVariants.isAuctionListing(html)||message.isAuction===true,filamentVerified:true,coupon,title:typeof message.title==='string' ? message.title : row.title,image:row.image || message.image})) };
+    const descriptionInfo=EbayVariants.listingFilamentInfo(html);
+    const result = { rows: EbayVariants.withPostage(EbayVariants.withBannerOffers(EbayVariants.withVolumePricing(rows,[html]),[html]), EbayVariants.getPostage(html)).map(row => ({...row,listingDescription:descriptionInfo.description||'',listingDescriptionUrl:descriptionInfo.descriptionUrl,isAuction:EbayVariants.isAuctionListing(html)||message.isAuction===true,filamentVerified:true,coupon,title:typeof message.title==='string' ? message.title : row.title,image:row.image || message.image})) };
     return EbayListingCache.put(key,result.rows);
   })().then(result => respond(result), error => respond({ error: error.message }));
   return true;

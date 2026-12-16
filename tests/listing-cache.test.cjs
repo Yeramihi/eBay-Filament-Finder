@@ -58,7 +58,7 @@ test('increasing lifetime does not resurrect data already removed under the shor
 
 test('cache reads and writes return while model enrichment is pending',async()=>{
   let complete;
-  const model={enrich:(rows,onRow)=>new Promise(resolve=>{complete=async()=>{rows[0].productAttributesVersion=3;rows[0].spoolWeightKg=.5;await onRow(rows[0]);resolve(rows);};})};
+  const model={enrich:(rows,onRow)=>new Promise(resolve=>{complete=async()=>{rows[0].productAttributesVersion=4;rows[0].spoolWeightKg=.5;await onRow(rows[0]);resolve(rows);};})};
   const h=setup({},model);
   const written=await h.api.put(url,[row]);
   const read=await h.api.get(url);
@@ -74,7 +74,7 @@ test('cache reads and writes return while model enrichment is pending',async()=>
 
 test('fresh listing prices preserve saved attributes for unchanged products',async()=>{
   const h=setup();
-  const enriched={...row,id:'123',title:'SUNLU PETG 10x1kg',productAttributesVersion:3,productAttributes:{spoolWeight:'1kg',packQuantity:10},spoolWeightKg:1,packWeightKg:10};
+  const enriched={...row,id:'123',title:'SUNLU PETG 10x1kg',productAttributesVersion:4,productAttributes:{spoolWeight:'1kg',packQuantity:10},spoolWeightKg:1,packWeightKg:10};
   await h.api.put(url,[enriched]);
   await h.api.put(url,[{...row,id:'123',title:enriched.title,amount:90}]);
   const saved=(await h.api.get(url)).rows[0];
@@ -89,7 +89,7 @@ test('every listing visit forces all variants through enrichment once, irrespect
   const calls=[];
   const model={enrich:async(rows,onRow,options)=>{calls.push({rows,options});}};
   const h=setup({},model);
-  const rows=[{...row,id:'1',productAttributesVersion:3},{...row,id:'2',label:'Black PETG'}];
+  const rows=[{...row,id:'1',productAttributesVersion:4},{...row,id:'2',label:'Black PETG'}];
   const opened=Date.UTC(2026,11,16);
   await h.api.refreshFromPage(url,rows,null,opened);
   assert.equal(calls.length,1);
@@ -104,7 +104,7 @@ test('every listing visit forces all variants through enrichment once, irrespect
 });
 test('a new listing visit replaces old extracted attributes before fresh processing completes',async()=>{
   const h=setup();
-  const original={...row,title:'SUNLU PETG',id:'1',productAttributesVersion:3,productAttributes:{spoolWeight:'1kg',packQuantity:10},spoolWeightKg:1,packWeightKg:10};
+  const original={...row,title:'SUNLU PETG',id:'1',productAttributesVersion:4,productAttributes:{spoolWeight:'1kg',packQuantity:10},spoolWeightKg:1,packWeightKg:10};
   await h.api.put(url,[original]);
   await h.api.refreshFromPage(url,[{...original,amount:99}],null,Date.UTC(2026,11,16)+1000);
   const fresh=(await h.api.get(url)).rows[0];
@@ -119,7 +119,7 @@ test('filtered processing preserves cross-listing display order and reuses its d
     if(!options.session)return;
     batches.push(rows.map(row=>row.id));
     assert.equal(options.session,session);
-    for(const row of rows){row.productAttributesVersion=3;row.productAttributes={packQuantity:10};row.spoolWeightKg=1;row.packWeightKg=10;await onRow(row);}
+    for(const row of rows){row.productAttributesVersion=4;row.productAttributes={packQuantity:10};row.spoolWeightKg=1;row.packWeightKg=10;await onRow(row);}
   }};
   const h=setup({},model);
   await h.api.put(url,[{...row,id:'1',title:'A'}]);

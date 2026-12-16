@@ -140,7 +140,7 @@ test('dev inspection uses its own session and never mutates the record',async()=
   let created=0,destroyed=0;
   const context={LanguageModel:{availability:async()=>'available',create:async()=>{created++;return {destroy(){destroyed++;},prompt:async()=>'{"brand":"SUNLU","packQuantity":10}'};}}};
   vm.runInNewContext(fs.readFileSync(__dirname+'/../js/share-attributes.js','utf8'),context);
-  const row={title:'SUNLU 1kg*10',label:'PETG',productAttributesVersion:3};
+  const row={title:'SUNLU 1kg*10',label:'PETG',productAttributesVersion:4};
   const before=JSON.stringify(row);
   const result=await context.EbayShareAttributes.debugAnalyze(row);
   assert.equal(created,1);assert.equal(destroyed,1);
@@ -190,4 +190,13 @@ test('terminate a 209-variant listing cancels 200 running requests and 9 queued 
   assert.equal(api.getStatus().failedRecords,0);
   assert.ok(await api.startScanSession());
   assert.equal(creates,201);
+});
+test('description table rejects another material weight while accepting PETG and TPU row weights',()=>{
+  const {api}=setup();
+  const title='JAYO 3D Printer Filament PLA Classic SILK PETG ABS PLAMT 1.75mm 1.1KG TPU 500G';
+  const description='Filament | Net Weight |\nPETG | 1.1KG |\nHigh Speed Matte PETG | 1.1KG |\nTPU | 500G |';
+  const variant='High Speed Matte PETG - Matte PETG Mint green';
+  assert.equal(api.validate({spoolWeight:'500G'},title,variant,description).spoolWeight,undefined);
+  assert.equal(api.validate({spoolWeight:'1.1KG'},title,variant,description).spoolWeight,'1.1KG');
+  assert.equal(api.validate({spoolWeight:'0.5KG'},title,'TPU 0.5KG - TPU Black',description).spoolWeight,'0.5KG');
 });

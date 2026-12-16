@@ -23,7 +23,7 @@
   let manuallyOpened=false, cacheSuppressed=false;
   EbayDock.setAutoCollapsed(!filamentRelevant);
   let comparisonBaseline;
-  let listingAnalysisQuery='';
+  let listingAnalysisQuery='',sellerDescriptionState;
   try {
     const id=location.pathname.match(/\/itm\/(?:[^/]+\/)?(\d+)/)?.[1];
     const response=id&&await EbayRuntime.sendMessage({type:'finder-cache-read',urls:[location.origin+'/itm/'+id]});
@@ -269,6 +269,8 @@
       const entry=changes[key]?.newValue;
       if(!entry?.rows)return;
       rememberAttributes(entry.rows);
+      const full=entry.rows.find(row=>row.sellerDescriptionLoaded);
+      if(full)sellerDescriptionState={url:full.listingDescriptionUrl,text:full.listingDescription};
       rows=rows.map(row=>{
         const updated=entry.rows.find(r=>String(r.id??'')===String(row.id??'')&&r.label===row.label);
         if(!updated)return row;
@@ -328,10 +330,10 @@
   const savedAttributes=new Map();
   const attributeKey=row=>JSON.stringify([String(row.id??''),row.label,row.title]);
   function rememberAttributes(rows) {
-    for(const row of rows||[]){if(row.productAttributesVersion===3)savedAttributes.set(attributeKey(row),{productAttributes:row.productAttributes,productAttributesVersion:3,spoolWeightKg:row.spoolWeightKg,packWeightKg:row.packWeightKg});else savedAttributes.delete(attributeKey(row));}
+    for(const row of rows||[]){if(row.productAttributesVersion===4)savedAttributes.set(attributeKey(row),{productAttributes:row.productAttributes,productAttributesVersion:4,spoolWeightKg:row.spoolWeightKg,packWeightKg:row.packWeightKg});else savedAttributes.delete(attributeKey(row));}
   }
   rememberAttributes(comparisonBaseline?.rows);
-  const readListing = () => {const listingDescription=EbayVariants.listingFilamentInfo(document).description||'';return EbayListingData().map(row=>({...row,listingDescription,...savedAttributes.get(attributeKey(row))}));};
+  const readListing = () => {const info=EbayVariants.listingFilamentInfo(document);const full=sellerDescriptionState?.url===info.descriptionUrl?sellerDescriptionState:null;const listingDescription=full?.text||info.description||'';return EbayListingData().map(row=>({...row,listingDescription,listingDescriptionUrl:info.descriptionUrl,sellerDescriptionLoaded:!!full,...savedAttributes.get(attributeKey(row))}));};
   let updateRows, scheduled, savedSignature, cacheCandidate, cacheSaveTimer, cacheSaving=false;
   let updateCacheNotice=()=>{}, updatePriceNotice=()=>{};
   let openedVariantId=new URL(listingUrl).searchParams.get('var');
