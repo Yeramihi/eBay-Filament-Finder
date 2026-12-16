@@ -31,17 +31,48 @@ globalThis.EbayShareAttributes = (() => {
     const n=Number(m[1].replace(',','.')),u=m[2].toLowerCase();
     return n>0?n*(u==='g'||u.startsWith('gram')?.001:u==='oz'?.028349523125:u.startsWith('lb')||u.startsWith('pound')?.45359237:1):null;
   }
-  function enrich(rows,onRow=async()=>{},options={}) {
-    const task=async()=>{
-      for(const row of rows) {
-        if(options.current&&!options.current())break;
+  async function runBatch(title,rows) {
+    const active=await startSession();
+    if(!active)return [];
+    const batchSchema={type:'object',additionalProperties:false,properties:{variants:{type:'array',maxItems:10,items:{type:'object',additionalProperties:false,properties:{id:{type:'string'},...schema.properties},required:['id',...schema.required]}}},required:['variants']};
+    const input={listingTitle:title,variants:rows.map((row,index)=>({id:String(index),description:row.label||''}))};
+    const began=now();
+    try {
+      const output=await active.prompt('Extract attributes separately for every variant below. Return {"variants":[{"id": supplied id, brand, filamentType, colour, spoolWeight, packQuantity}]}. Preserve each supplied id exactly; never mix attributes between variants. '+JSON.stringify(input),{responseConstraint:batchSchema});
+      const parsed=JSON.parse(output);
+      if(!Array.isArray(parsed?.variants))return [];
+      const counts=new Map();
+      for(const item of parsed.variants)counts.set(item?.id,(counts.get(item?.id)||0)+1);
+      return rows.map((row,index)=>{
+        const id=String(index);
+        if(counts.get(id)!==1)return null;
+        const raw=parsed.variants.find(item=>item.id===id);
+        return {row,attributes:validate(raw,title,row.label||'')};
+      }).filter(Boolean);
+    } catch(error) {
+      session=null;
+      globalThis.console?.warn('Local attribute batch failed:',error?.name||'Error');
+      return [];
+    } finally {
+      globalThis.console?.info('[Filament Finder AI batch timing]',{variants:rows.length,totalMs:Math.round(now()-began)});
+    }
+  }
+  async function enrich(rows,onRow=async()=>{},options={}) {
+    const groups=new Map();
+    for(const row of rows) {
+      if(!options.force&&row.productAttributesVersion===2)continue;
+      const title=row.title||'';
+      if(!groups.has(title))groups.set(title,[]);
+      groups.get(title).push(row);
+    }
+    for(const [title,group] of groups)for(let offset=0;offset<group.length;offset+=10) {
+      if(options.current&&!options.current())return rows;
+      const batch=group.slice(offset,offset+10);
+      const results=await schedule(()=>options.current&&!options.current()?[]:runBatch(title,batch));
+      if(options.current&&!options.current())return rows;
+      for(const {row,attributes} of results) {
         const known=row.productAttributes||row.attributes||{};
-        const existing=weightKg(row.spoolWeight||known.spoolWeight);
-        if(existing)row.spoolWeightKg=existing;
-        if(!options.force&&row.productAttributesVersion===2)continue;
-        const response=await schedule(()=>runExtract(row.title||'',row.label||''));
-        if(response.state!=='available')continue;
-        row.productAttributes=options.force?{...response.attributes}:{...known,...response.attributes};
+        row.productAttributes=options.force?attributes:{...known,...attributes};
         if(options.force)delete row.spoolWeightKg;
         const kg=weightKg(row.spoolWeight||row.productAttributes.spoolWeight);
         if(kg)row.spoolWeightKg=kg;
@@ -50,9 +81,8 @@ globalThis.EbayShareAttributes = (() => {
         row.productAttributesVersion=2;
         await onRow(row);
       }
-      return rows;
-    };
-    return task();
+    }
+    return rows;
   }
   async function availability() {
     try {state=typeof globalThis.LanguageModel?.availability==='function'?await LanguageModel.availability(options):'unavailable';}
