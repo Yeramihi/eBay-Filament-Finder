@@ -101,7 +101,7 @@ test('title detection uses whole words and ignores non-title listing text',()=>{
   const context={document:{querySelectorAll:()=>[list],documentElement:{}},
     chrome:{runtime:{onMessage:{addListener(){}}}},getComputedStyle:()=>({}),location:{href:'https://www.ebay.co.uk/sch/i.html'}};
   vm.runInNewContext(bridge,context);
-  const title=textContent=>({textContent,closest:()=>null,getAttribute:()=>null,parentElement:null});
+  const title=textContent=>({textContent,matches:()=>false,closest:()=>null,getAttribute:()=>null,parentElement:null});
   for(const [text,expected] of [['FILAMENT spool',true],['silk-filament',true],['filaments',false],['microfilament',false],['PLA spool',false]]){
     titles=[title(text)];assert.equal(context.EbaySearchHasFilament(),expected,text);
   }
