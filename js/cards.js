@@ -202,13 +202,13 @@ globalThis.EbayCards = (() => {
         const title=document.createElement('h2');title.textContent='AI request and response (development)';
         const close=document.createElement('button');close.type='button';close.textContent='Close';close.addEventListener('click',()=>dialog.close());
         const output=document.createElement('pre');output.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
-        output.textContent='Running an independent session…\n'+JSON.stringify({listingTitle:row.title,selectedVariant:row.label,listingDescription:row.listingDescription||'',listingDescriptionUrl:row.listingDescriptionUrl||''},null,2);
+        output.textContent='Running an independent session…\n'+JSON.stringify({listingTitle:row.title,selectedVariant:row.label,values:row.values},null,2);
         dialog.append(title,close,output);card.getRootNode().append(dialog);
         // Cards may not yet be mounted when their handlers are created.
         if(!dialog.isConnected)document.body.append(dialog);
         dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
         try{
-          const response=await EbayRuntime.sendMessage({type:'finder-ai-inspect',row:{title:row.title||'',label:row.label||'',listingDescription:row.listingDescription||'',listingDescriptionUrl:row.listingDescriptionUrl||''}});
+          const response=await EbayRuntime.sendMessage({type:'finder-ai-inspect',row:{title:row.title||'',label:row.label||'',values:row.values}});
           output.textContent=JSON.stringify(response,null,2);
         }catch(error){output.textContent='Inspection failed: '+error.message;}
       });

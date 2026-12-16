@@ -262,8 +262,8 @@
         // Compare only the primary price before applying the secondary price;
         // title/variant tie-breakers belong after both numeric comparisons.
         const primary = EbayVariants.comparePrice(
-          {currency:a.currency,average:(averages.get(a.url)?.pricePerKg ?? averages.get(a.url)?.amount)},
-          {currency:b.currency,average:(averages.get(b.url)?.pricePerKg ?? averages.get(b.url)?.amount)},'average',ascending);
+          {currency:a.currency,average:(averages.get(a.url)?.sortPricePerKg ?? averages.get(a.url)?.amount)},
+          {currency:b.currency,average:(averages.get(b.url)?.sortPricePerKg ?? averages.get(b.url)?.amount)},'average',ascending);
         // Suppress compareSpool's default title-first tie-breaker so variant
         // name is the third level, in the selected direction.
         const secondary = primary ? 0 : EbayVariants.compareSpool(

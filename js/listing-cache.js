@@ -17,7 +17,7 @@ globalThis.EbayListingCache = (() => {
       Number.isFinite(entry.fetchedAt) && Date.now()-entry.fetchedAt < (days[setting] || 30)*86400000;
   }
   function result(entry, cached) {
-    return {rows:entry.rows.map(row=>({...row,...(row.listingDescription?{}:entry.sharedDescription?{listingDescription:entry.sharedDescription}:{}),fetchedAt:entry.fetchedAt,cached}))};
+    return {rows:entry.rows.map(row=>({...row,fetchedAt:entry.fetchedAt,cached}))};
   }
   async function readMany(values) {
     const urls=[...new Set(values.map(canonical))];
@@ -51,7 +51,7 @@ globalThis.EbayListingCache = (() => {
       if(!valid(entry,saved[ageKey])) {expired.push(key);continue;}
       const url=key.slice(prefix.length), listing=metadata.get(url) || {};
       if(indexOnly) {items.push({url,...listing,title:entry.rows[0]?.title||listing.title,image:entry.rows[0]?.image||listing.image});continue;}
-      items.push({url,...listing,rows:result(entry,true).rows.map(row=>({...listing,...row,...(row.listingDescription?{}:entry.sharedDescription?{listingDescription:entry.sharedDescription}:{}),url,title:row.title||listing.title,image:row.image||listing.image}))});
+      items.push({url,...listing,rows:result(entry,true).rows.map(row=>({...listing,...row,url,title:row.title||listing.title,image:row.image||listing.image}))});
     }
     if(expired.length) await chrome.storage.local.remove(expired);
     return items;
@@ -67,9 +67,7 @@ globalThis.EbayListingCache = (() => {
       if(row.productAttributesVersion===5||old?.productAttributesVersion!==5)return row;
       return {...row,productAttributes:old.productAttributes,productAttributesVersion:5,spoolWeightKg:old.spoolWeightKg,packWeightKg:old.packWeightKg,totalWeightKg:old.totalWeightKg};
     });
-    const sharedDescriptions=new Set(enrichedRows.map(row=>row.listingDescription).filter(Boolean));
-    const sharedDescription=sharedDescriptions.size===1?[...sharedDescriptions][0]:null;
-    const entry={version:1,fetchedAt:Date.now(),pageOpenedAt,sharedDescription,rows:enrichedRows.map(({cached,fetchedAt,listingDescription,...row})=>({...row,...(sharedDescription||!listingDescription?{}:{listingDescription})}))};
+    const entry={version:1,fetchedAt:Date.now(),pageOpenedAt,rows:enrichedRows.map(({cached,fetchedAt,...row})=>row)};
     // Storage failures must not discard successfully retrieved live results.
     try {
       await chrome.storage.local.set({[prefix+url]:entry});
@@ -156,10 +154,9 @@ globalThis.EbayListingCache = (() => {
   const getMany=async values=>{const items=await serial(()=>readMany(values));return items;};
   const getAll=async origin=>{const items=await serial(()=>readAll(origin));return items;};
   const getIndex=origin=>serial(()=>readAll(origin,true));
-  const put=async(value,rows)=>{if(globalThis.EbayDescription)rows=await EbayDescription.enrich(rows);return enrichLater(value,await serial(()=>write(value,rows)));};
+  const put=async(value,rows)=>{return enrichLater(value,await serial(()=>write(value,rows)));};
   const refreshFromPage=async(value,rows,baseline,pageOpenedAt,analysisRequests=null)=>{
     const generation=globalThis.EbayShareAttributes?.getStatus?.().generation;
-    if(globalThis.EbayDescription)rows=await EbayDescription.enrich(rows);
     const result=await serial(()=>refresh(value,rows,baseline,pageOpenedAt));
     if(generation!==globalThis.EbayShareAttributes?.getStatus?.().generation)return result;
     if(result.persisted&&!result.superseded) {

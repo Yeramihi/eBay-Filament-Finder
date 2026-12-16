@@ -286,7 +286,7 @@ globalThis.EbayShare = (() => {
       aiNote.textContent='Retrieving additional information…';
       aiNote.className='finder-share-note finder-share-retrieving';
       const needed=fields.some(key=>deal.attributes[key]==null);
-      EbayRuntime.sendMessage({type:'finder-share-attributes',listingDescription:row.listingDescription||'',listingDescriptionUrl:row.listingDescriptionUrl||'',title:clean(row.title).slice(0,2000),variant:clean(row.label).slice(0,3000),needed}).then(response=>{
+      EbayRuntime.sendMessage({type:'finder-share-attributes',title:clean(row.title).slice(0,2000),variant:clean(row.label).slice(0,3000),needed}).then(response=>{
         if(closed)return;
         aiNote.className='finder-share-note';
         if(response?.state==='downloadable') {

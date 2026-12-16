@@ -51,15 +51,9 @@
       if (!expectedItem()) {await pause('eBay opened another page, possibly sign-in. Complete it, then click Retry on the listing.');return;}
       if(document.readyState==='complete' && globalThis.EbayVariants?.listingFilamentInfo) {
         const info=EbayVariants.listingFilamentInfo(document);
-        let relevant=info.relevant;
-        if(!relevant) {
-          const checked=await EbayRuntime.sendMessage({type:'finder-listing-relevance',html:document.documentElement.outerHTML});
-          if(checked?.error) {await pause(checked.error);return;}
-          relevant=checked?.relevant===true;
-        }
-        if(!relevant) {
+        if(!info.relevant) {
           await report({status:'irrelevant'});
-          waiting=true;clearInterval(timer);show('No filament in the listing title or description. Skipped.');return;
+          waiting=true;clearInterval(timer);show('No filament in the listing title. Skipped.');return;
         }
       }
       let rows;
@@ -70,8 +64,7 @@
         if(signature!==lastSignature){lastSignature=signature;stableSince=Date.now();}
         if(Date.now()-stableSince>=1500){
           show(`Saving ${rows.length} variants…`);
-          const info=EbayVariants.listingFilamentInfo(document);
-          const response=await report({status:'ready',rows:rows.map(row=>({...row,listingDescription:info.description||'',listingDescriptionUrl:info.descriptionUrl}))});
+          const response=await report({status:'ready',rows});
           if(response?.rows && !ended){waiting=true;clearInterval(timer);show('Listing scanned. Waiting for the next listing…');}
           else if(response?.status==='paused')show(response.detail,true);
           else if(response?.cancelled){ended=true;show(response.error);clearInterval(timer);}

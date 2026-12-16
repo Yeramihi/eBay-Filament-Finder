@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 function setup(reply) {
   const calls=[];
   const context={LanguageModel:{availability:async()=>'available',create:async()=>({prompt:async(input,options)=>{
-    const payload=JSON.parse(input.slice(input.indexOf('{"listingTitle"')));
+    const payload=JSON.parse(input);
     calls.push(payload);
     return JSON.stringify(reply?reply(payload):{variants:payload.variants.map(v=>({id:v.id,brand:'SUNLU',filamentType:'PETG',colour:'Yellow',spoolWeight:'1kg',packQuantity:10}))});
   }})}};
@@ -41,7 +41,7 @@ test('total pack mass is not accepted as a single spool; explicit packaging over
   const unknown=api.validate(wrong,title,'ASA - ASA Natural 10KG');
   assert.equal(unknown.spoolWeight,undefined);
   assert.equal(unknown.packQuantity,undefined);
-  const explicit=api.validate(wrong,title,'ASA - ASA Natural 10KG','Pack contains 1KG*10');
+  const explicit=api.validate(wrong,title,'ASA - ASA Natural 10KG - 1KG*10');
   assert.equal(explicit.spoolWeight,'1kg');
   assert.equal(explicit.packQuantity,10);
 });
@@ -50,7 +50,7 @@ test('isolated listing processing caps concurrency at 200, one record per sessio
   const context={LanguageModel:{availability:async()=>'available',create:async()=>{
     created++;
     return {destroy:()=>{destroyed++;},prompt:async input=>{
-      const payload=JSON.parse(input.slice(input.indexOf('{"listingTitle"')));
+      const payload=JSON.parse(input);
       assert.equal(payload.variants.length,1);
       active++;peak=Math.max(peak,active);
       await new Promise(resolve=>setImmediate(resolve));active--;
@@ -66,9 +66,9 @@ test('cache catch-up caps concurrency at ten and carries each record listing dat
   let active=0,peak=0,calls=0;
   const context={LanguageModel:{availability:async()=>'available',create:async()=>({
     destroy:()=>{},prompt:async input=>{
-      const payload=JSON.parse(input.slice(input.indexOf('{"listingTitle"')));
+      const payload=JSON.parse(input);
       assert(payload.variants.length<=10);
-      assert(payload.variants.every(v=>v.listingTitle&&v.description));
+      assert(payload.variants.every(v=>v.listingTitle&&v.selectedVariant));
       active++;peak=Math.max(peak,active);calls++;
       await new Promise(resolve=>setImmediate(resolve));active--;
       return JSON.stringify({variants:payload.variants.map(v=>({id:v.id,brand:null,filamentType:null,colour:null,spoolWeight:null,packQuantity:null}))});
@@ -93,7 +93,7 @@ test('analysis status reports active, queued, completed and idle work',async()=>
   let finish;
   const context={LanguageModel:{availability:async()=>'available',create:async()=>({
     destroy:()=>{},prompt:async input=>{
-      const payload=JSON.parse(input.slice(input.indexOf('{"listingTitle"')));
+      const payload=JSON.parse(input);
       await new Promise(resolve=>finish=resolve);
       return JSON.stringify({variants:payload.variants.map(v=>({id:v.id,brand:null,filamentType:null,colour:null,spoolWeight:null,packQuantity:null}))});
     }
@@ -119,7 +119,7 @@ test('configured listing limits are used and newly opened listings take priority
   const finishes=[],order=[];
   const context={chrome:{storage:{local:{get:async()=>({'finder:ai:limits':{listing:{records:1,sessions:1}}})}}},
     LanguageModel:{availability:async()=>'available',create:async()=>({destroy(){},prompt:async input=>{
-      const payload=JSON.parse(input.slice(input.indexOf('{"listingTitle"')));
+      const payload=JSON.parse(input);
       order.push(payload.listingTitle);
       await new Promise(resolve=>finishes.push(resolve));
       return JSON.stringify({variants:[{id:'0',brand:null,filamentType:null,colour:null,spoolWeight:null,packQuantity:null}]});
@@ -144,7 +144,7 @@ test('dev inspection uses its own session and never mutates the record',async()=
   const before=JSON.stringify(row);
   const result=await context.EbayShareAttributes.debugAnalyze(row);
   assert.equal(created,1);assert.equal(destroyed,1);
-  assert.equal(result.raw.variants[0].brand,'SUNLU');assert.equal(result.raw.variants[0].packQuantity,10);
+  assert.equal(JSON.parse(result.raw).variants[0].brand,'SUNLU');assert.equal(JSON.parse(result.raw).variants[0].packQuantity,10);
   assert.equal(JSON.stringify(row),before);
   assert.equal(JSON.parse(result.request.prompt).listingTitle,row.title);
 });
@@ -191,12 +191,9 @@ test('terminate a 209-variant listing cancels 200 running requests and 9 queued 
   assert.ok(await api.startScanSession());
   assert.equal(creates,201);
 });
-test('description table rejects another material weight while accepting PETG and TPU row weights',()=>{
-  const {api}=setup();
-  const title='JAYO 3D Printer Filament PLA Classic SILK PETG ABS PLAMT 1.75mm 1.1KG TPU 500G';
-  const description='Filament | Net Weight |\nPETG | 1.1KG |\nHigh Speed Matte PETG | 1.1KG |\nTPU | 500G |';
-  const variant='High Speed Matte PETG - Matte PETG Mint green';
-  assert.equal(api.validate({spoolWeight:'500G'},title,variant,description).spoolWeight,'1.1KG');
-  assert.equal(api.validate({spoolWeight:'1.1KG'},title,variant,description).spoolWeight,'1.1KG');
-  assert.equal(api.validate({spoolWeight:'0.5KG'},title,'TPU 0.5KG - TPU Black',description).spoolWeight,'500G');
+test('mixed batches contain only titles, ids and all selected options',async()=>{
+  const h=setup();
+  const rows=['One','Two'].map(title=>({title,values:['PETG','Yellow','1kg','1.75mm'],listingDescription:'legacy',amount:20}));
+  await h.api.enrich(rows);
+  assert.deepEqual(h.calls,[{variants:rows.map((r,i)=>({id:String(i),listingTitle:r.title,selectedVariant:r.values}))}]);
 });

@@ -578,7 +578,10 @@ globalThis.EbayVariants = (() => {
     const coupons=[...new Map(estimates.filter(({estimate})=>estimate.coupon).map(({estimate})=>[JSON.stringify(estimate.coupon),estimate.coupon])).values()];
     const weightsKnown=available.every(row=>Number.isFinite(row.packWeightKg)&&row.packWeightKg>0);
     const pricePerKg=weightsKnown?estimates.reduce((sum,{estimate})=>sum+estimate.amount,0)/available.reduce((sum,row)=>sum+row.packWeightKg,0):null;
-    return {pricePerKg,amount:offerAverage ?? discountedAverage,baseAmount:amount,coupons,shippingUnknown:estimates.some(({estimate})=>estimate.shippingUnknown),perVariant:!compatible,currency:available[0].currency,count:available.length,
+    // Only sorting uses a provisional kilogram for each unknown item.
+    const sortPricePerKg=pricePerKg??estimates.reduce((sum,{estimate})=>sum+estimate.amount,0)/
+      available.reduce((sum,row)=>sum+(Number.isFinite(row.packWeightKg)&&row.packWeightKg>0?row.packWeightKg:1),0);
+    return {pricePerKg,sortPricePerKg,amount:offerAverage ?? discountedAverage,baseAmount:amount,coupons,shippingUnknown:estimates.some(({estimate})=>estimate.shippingUnknown),perVariant:!compatible,currency:available[0].currency,count:available.length,
       approximate:available.some(row => row.approximate||row.totalApproximate||row.postageApproximate),
       offer:compatible ? {quantity:offer.spools,identical:offer.identical,
         average:offerAverage,
@@ -623,21 +626,10 @@ globalThis.EbayVariants = (() => {
       });
     if(typeof source !== 'string') {
       const title=source.querySelector('h1.x-item-title__mainTitle, h1')?.textContent || source.title || '';
-      const descriptions=Array.from(source.querySelectorAll('#desc_div, #ds_div, #viTabs_0_is, .x-item-description, [itemprop="description"], meta[name="description"]'))
-        .map(node=>node.content || node.textContent || '');
-      const frame=source.querySelector('iframe#desc_ifr, iframe[src*="ebaydesc.com"]');
-      try {if(frame?.contentDocument?.body) descriptions.push(frame.contentDocument.body.textContent);} catch { /* Cross-origin descriptions are read by the worker. */ }
-      const description=[...descriptions,...Array.from(source.querySelectorAll('#desc_div, #ds_div, #viTabs_0_is, .x-item-description, [itemprop="description"]')).map(node=>node.innerText||node.textContent||'')].join(' ').replace(/\s+/g,' ').trim();
-      return {relevant:hasFilamentText([title,description].join(' ')),description,descriptionUrl:[frame?.src,frame?.getAttribute('data-src')].find(value=>value&&/ebaydesc\.com/i.test(value))||''};
+      return {relevant:hasFilamentText(title)};
     }
     const title=[...source.matchAll(/<(?:title|h1)\b[^>]*>([\s\S]*?)<\/(?:title|h1)\s*>/gi)].map(match=>text(match[1]));
-    const descriptions=[...source.matchAll(/<(?:div|section)\b[^>]*\bid\s*=\s*["'](?:desc_div|ds_div|viTabs_0_is)["'][^>]*>([\s\S]*?)<\/(?:div|section)>/gi)].map(match=>text(match[1]));
-    for(const match of source.matchAll(/<meta\b[^>]*>/gi)) {
-      if(/\bname\s*=\s*["']description["']/i.test(match[0])) descriptions.push(text(/\bcontent\s*=\s*(["'])([\s\S]*?)\1/i.exec(match[0])?.[2]));
-    }
-    const frame=[...source.matchAll(/<iframe\b[^>]*>/gi)].find(match=>/\bid\s*=\s*["']?desc_ifr\b|ebaydesc\.com/i.test(match[0]));
-    const descriptionUrl=frame ? /\b(?:src|data-src)\s*=\s*(["'])(.*?)\1/i.exec(frame[0])?.[2]?.replace(/&amp;/g,'&') || '' : '';
-    return {relevant:hasFilamentText([...title,...descriptions].join(' ')),description:descriptions.join('\n'),descriptionUrl};
+    return {relevant:hasFilamentText(title.join(' '))};
   }
   function ambiguousFilamentTypes(row) {
     if (!row.singleItem || row.hiddenPreview) return [];

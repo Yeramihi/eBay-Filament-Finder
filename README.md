@@ -12,7 +12,7 @@ Version 1.6 is developed on `work/1.6`, based on the complete 1.5.5 release. It 
 - Live grouping feedback for typing and pasting, submit-time error messages, clear and help controls, and a 512-character limit per field.
 - Automatic scan enabled by default, gated by filament detection. New or expired listings are retrieved; fresh cache is reused. Stop/Escape pauses processing until Scan resumes it.
 - Background, Visible tabs and Mixed scan modes, with manual verification recovery.
-- Automatic caching requires filament in the listing title or description. Manually opening an unrelated listing panel explicitly includes it. Listing pages also offer Remove from cache.
+- Automatic caching requires filament in the listing title. Manually opening an unrelated listing panel explicitly includes it. Listing pages also offer Remove from cache.
 - Separate Results, Not recognised types, Auctions, Hidden and Out of stock categories. Auctions start collapsed and prices are current bids.
 - Compact Tiles show listing/variant names and the selected sort value; click ⓘ for all other details. Share deal sits at the right of the shared action row.
 - List, Tiles and Photos views. The View button cycles them and saves search/listing preferences independently.
@@ -48,7 +48,7 @@ Run `node --test tests/*.test.cjs`. Release checks also validate bundled page li
 
 `ebay-filament-finder-1.5.5.zip` contains `manifest.json` at its root, plus runtime JavaScript, styles, HTML and images. It excludes tests, Git data, development files, store artwork and previous ZIPs. Archives are ignored by Git; release source is committed and pushed to its version branch.
 
-The manifest includes access to eBay’s separate description host (`*.ebaydesc.com`) so relevance checks can read the seller’s listing description.
+Local AI receives only listing titles and selected variant options. Unknown weights count as 1 kg per item for sorting.
 
 ## History and workflow
 

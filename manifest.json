@@ -56,8 +56,7 @@
   },
   "host_permissions": [
     "https://*.ebay.co.uk/*",
-    "https://*.ebay.com/*",
-    "https://*.ebaydesc.com/*"
+    "https://*.ebay.com/*"
   ],
   "minimum_chrome_version": "114",
   "permissions": [

@@ -16,3 +16,14 @@ test('unavailable per item prices remain last in either sorting direction',()=>{
   assert(api.comparePrice(unknown,known,'individualItem',true)>0);
   assert(api.comparePrice(unknown,known,'individualItem',false)>0);
 });
+
+test('unknown weights count as one kilogram only in sorting',()=>{
+ const unknown={amount:8,total:8,currency:'GBP',inStock:true,postage:0};
+ const known={...unknown,amount:12,total:12,packWeightKg:2};
+ assert(api.comparePrice(known,unknown,'total',true)<0);
+ assert(api.compareSpool(known,unknown,false)>0);
+ const average=api.matchingAverage([unknown,known]);
+ assert.equal(average.sortPricePerKg,20/3);
+ assert.equal(average.pricePerKg,null);
+ assert.equal(unknown.packWeightKg,undefined);
+});

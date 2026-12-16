@@ -1,4 +1,4 @@
-importScripts('description.js','variants.js', 'listing-cache.js', 'visible-scanner.js', 'share-attributes.js');
+importScripts('variants.js', 'listing-cache.js', 'visible-scanner.js', 'share-attributes.js');
 
 
 async function listingIsFilament(html, sourceTab) {
@@ -6,14 +6,7 @@ async function listingIsFilament(html, sourceTab) {
   if(Number.isInteger(sourceTab)) {
     try {const parsed=await chrome.tabs.sendMessage(sourceTab,{type:'parse-listing-relevance',html});if(parsed && typeof parsed.relevant==='boolean')info=parsed;} catch {}
   }
-  if(info.relevant) return true;
-  if(!info.descriptionUrl) return false;
-  const url=new URL(info.descriptionUrl,'https://www.ebay.com');
-  if(url.protocol!=='https:' || !/(?:^|\.)ebaydesc\.com$/.test(url.hostname)) return false;
-  const response=await fetch(url.href,{credentials:'omit',signal:AbortSignal.timeout(10000)});
-  if(!response.ok) throw new Error('Could not verify the listing description.');
-  const description=(await response.text()).replace(/<(script|style|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ').replace(/<[^>]*>/g,' ');
-  return EbayVariants.hasFilamentText(description);
+  return info.relevant;
 }
 
 let hiddenChanges=Promise.resolve();
@@ -22,7 +15,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if(message?.type==='finder-ai-inspect'&&sender.id===chrome.runtime.id&&chrome.runtime.getManifest().version_name?.endsWith('-dev')){
     const row=message.row;
     if(!row||typeof row.title!=='string'||typeof row.label!=='string'){respond({error:'Invalid variant data.'});return;}
-    EbayDescription.enrich([row]).then(([complete])=>EbayShareAttributes.debugAnalyze(complete)).then(respond,error=>respond({error:error.message}));
+    EbayShareAttributes.debugAnalyze(row).then(respond,error=>respond({error:error.message}));
     return true;
   }
 
@@ -45,8 +38,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         return {opened:true};
       }
       if(typeof message.title!=='string'||typeof message.variant!=='string'||message.title.length>2000||message.variant.length>3000)throw new Error('Invalid product description.');
-      const [row]=await EbayDescription.enrich([{title:message.title,label:message.variant,listingDescription:message.listingDescription||'',listingDescriptionUrl:message.listingDescriptionUrl}]);
-      return EbayShareAttributes.extract(row.title,row.label,message.needed!==false,row.listingDescription);
+      return EbayShareAttributes.extract(message.title,message.variant,message.needed!==false);
     })().then(respond,()=>respond({state:'unavailable',attributes:null}));
     return true;
   }
@@ -65,13 +57,6 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       if(message.type==='finder-page-session-get') return {data:await chrome.storage.session.get(keys)};
       await chrome.storage.session.set(message.patch);return {saved:true};
     })().then(respond,error=>respond({error:error.message}));
-    return true;
-  }
-  if (message?.type === 'finder-listing-relevance' && sender.id === chrome.runtime.id) {
-    (async()=>{
-      EbayListingCache.canonical(sender.url);
-      return {relevant:await listingIsFilament(String(message.html || ''),sender.tab?.id)};
-    })().then(respond,error=>respond({relevant:false,error:error.message}));
     return true;
   }
   if (message?.type === 'finder-missing-clear' && sender.id === chrome.runtime.id) {
@@ -203,8 +188,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     } catch {
       coupon = EbayVariants.getCoupon(html);
     }
-    const descriptionInfo=EbayVariants.listingFilamentInfo(html);
-    const result = { rows: EbayVariants.withPostage(EbayVariants.withBannerOffers(EbayVariants.withVolumePricing(rows,[html]),[html]), EbayVariants.getPostage(html)).map(row => ({...row,listingDescription:descriptionInfo.description||'',listingDescriptionUrl:descriptionInfo.descriptionUrl,isAuction:EbayVariants.isAuctionListing(html)||message.isAuction===true,filamentVerified:true,coupon,title:typeof message.title==='string' ? message.title : row.title,image:row.image || message.image})) };
+    const result = { rows: EbayVariants.withPostage(EbayVariants.withBannerOffers(EbayVariants.withVolumePricing(rows,[html]),[html]), EbayVariants.getPostage(html)).map(row => ({...row,isAuction:EbayVariants.isAuctionListing(html)||message.isAuction===true,filamentVerified:true,coupon,title:typeof message.title==='string' ? message.title : row.title,image:row.image || message.image})) };
     return EbayListingCache.put(key,result.rows);
   })().then(result => respond(result), error => respond({ error: error.message }));
   return true;
