@@ -18,6 +18,7 @@ async function listingIsFilament(html, sourceTab) {
 
 let hiddenChanges=Promise.resolve();
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if(message?.type==='finder-ai-status'&&sender.id===chrome.runtime.id){respond(EbayShareAttributes.getStatus());return;}
   if (['finder-share-attributes','finder-share-ai-setup'].includes(message?.type) && sender.id===chrome.runtime.id) {
     (async()=>{
       const source=new URL(sender.url);

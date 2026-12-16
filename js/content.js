@@ -283,7 +283,7 @@
       render();
     }
     EbayCards.searchHelp?.(root.querySelector('.query-help'));
-    const syncClear=EbayVariants.attachClearInput?.(input,root.querySelector('.clear-query')) || (()=>{});
+    const syncClear=EbayVariants.attachClearInput?.(input,root.querySelector('.clear-query'),applyFilters) || (()=>{});
     const validateQuery=EbayVariants.attachQueryValidation?.(input,root.querySelector('#variant-query-error')) || (()=>true);
     function applyFilters() {
       if (!validateQuery()) return;

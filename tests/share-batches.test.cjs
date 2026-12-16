@@ -89,3 +89,29 @@ test('scan warm-up reuses the original named scan session',async()=>{
   await api.extract('SUNLU','PETG');
   assert.equal(creates,1);
 });
+test('analysis status reports active, queued, completed and idle work',async()=>{
+  let finish;
+  const context={LanguageModel:{availability:async()=>'available',create:async()=>({
+    destroy:()=>{},prompt:async input=>{
+      const payload=JSON.parse(input.slice(input.indexOf('{"listingTitle"')));
+      await new Promise(resolve=>finish=resolve);
+      return JSON.stringify({variants:payload.variants.map(v=>({id:v.id,brand:null,filamentType:null,colour:null,spoolWeight:null,packQuantity:null}))});
+    }
+  })}};
+  vm.runInNewContext(fs.readFileSync(__dirname+'/../js/share-attributes.js','utf8'),context);
+  const api=context.EbayShareAttributes;
+  const work=api.enrich(Array.from({length:11},()=>({title:'SUNLU',label:'PETG'})),async()=>{},{isolated:true});
+  await new Promise(resolve=>setImmediate(resolve));
+  const status=api.getStatus();
+  assert.equal(status.activeSessions,1);
+  assert.equal(status.outstandingRecords,11);
+  assert.equal(status.queuedRecords,1);
+  assert.equal(status.modes.cache,11);
+  finish();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(api.getStatus().completedRecords,10);
+  finish();await work;
+  assert.equal(api.getStatus().activeSessions,0);
+  assert.equal(api.getStatus().outstandingRecords,0);
+  assert.equal(api.getStatus().completedRecords,11);
+});

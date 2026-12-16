@@ -9,7 +9,14 @@ globalThis.EbayShareAttributes = (() => {
   const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
   let state='unknown',scanSession=null,creating=null,busy=false;
   const now=()=>globalThis.performance?.now?.() ?? Date.now();
-  let lastTiming=null;
+  let lastTiming=null,activeSessions=0,activeRecords=0,completedRecords=0,failedRecords=0;
+  const analysisJobs=new Set();
+  function getStatus() {
+    const outstandingRecords=[...analysisJobs].reduce((sum,job)=>sum+job.remaining,0);
+    return {activeSessions,outstandingRecords,queuedRecords:Math.max(0,outstandingRecords-activeRecords),completedRecords,failedRecords,
+      modes:Object.fromEntries(['scan','cache','search','listing','share'].map(mode=>[mode,[...analysisJobs].filter(job=>job.mode===mode).reduce((sum,job)=>sum+job.remaining,0)]))};
+  }
+
   const urgent=[],background=[];
   let processing=false;
   function schedule(task,priority=false) {
@@ -36,6 +43,7 @@ globalThis.EbayShareAttributes = (() => {
     const batchSchema={type:'object',additionalProperties:false,properties:{variants:{type:'array',maxItems:10,items:{type:'object',additionalProperties:false,properties:{id:{type:'string'},...schema.properties},required:['id',...schema.required]}}},required:['variants']};
     const input={listingTitle:title,variants:rows.map((row,index)=>({id:String(index),listingTitle:row.title||title,listingDescription:row.listingDescription||'',description:row.label||''}))};
     const began=now();
+    activeSessions++;activeRecords+=rows.length;
     try {
       active=providedSession||(isolated?await newSession():await startSession());
       if(!active)return [];
@@ -55,6 +63,7 @@ globalThis.EbayShareAttributes = (() => {
       globalThis.console?.warn('Local attribute batch failed:',error?.name||'Error');
       return [];
     } finally {
+      activeSessions--;activeRecords-=rows.length;
       if(isolated&&!providedSession&&active){try{await active.destroy?.();}catch{}}
       globalThis.console?.info('[Filament Finder AI batch timing]',{variants:rows.length,totalMs:Math.round(now()-began)});
     }
@@ -70,6 +79,8 @@ globalThis.EbayShareAttributes = (() => {
   async function enrich(rows,onRow=async()=>{},options={}) {
     const pending=rows.filter(row=>options.force||row.productAttributesVersion!==3);
     const size=options.batchSize===1?1:10;
+    const job={remaining:pending.length,mode:options.force?'listing':options.session?'search':options.isolated?'cache':'scan'};
+    analysisJobs.add(job);
     let next=0;
     const worker=async()=>{
       while(next<pending.length) {
@@ -78,6 +89,8 @@ globalThis.EbayShareAttributes = (() => {
         const batch=pending.slice(offset,offset+size),title=batch[0]?.title||'';
         const process=()=>options.current&&!options.current()?[]:runBatch(title,batch,options.isolated===true,options.session);
         const results=options.isolated?(options.batchSize===1?await listingSlot(process):await process()):await schedule(process);
+        job.remaining-=batch.length;
+        completedRecords+=results.length;failedRecords+=batch.length-results.length;
         if(options.current&&!options.current())return;
         for(const {row,attributes} of results) {
           const known=row.productAttributes||row.attributes||{};
@@ -92,7 +105,8 @@ globalThis.EbayShareAttributes = (() => {
         }
       }
     };
-    await Promise.all(Array.from({length:Math.min(options.concurrency||1,200,Math.ceil(pending.length/size))},worker));
+    try{await Promise.all(Array.from({length:Math.min(options.concurrency||1,200,Math.ceil(pending.length/size))},worker));}
+    finally{analysisJobs.delete(job);}
     return rows;
   }
   async function availability() {
@@ -148,6 +162,8 @@ globalThis.EbayShareAttributes = (() => {
     if(!needed)return {state,attributes:null};
     if(busy)return {state:'busy',attributes:null};
     busy=true;
+    const shareJob={remaining:1,mode:'share'};analysisJobs.add(shareJob);
+    activeSessions++;activeRecords++;
     const began=now(),reused=!!scanSession;
     let ready=began,promptDone=began;
     try {
@@ -156,9 +172,12 @@ globalThis.EbayShareAttributes = (() => {
       if(!active)return {state,attributes:null};
       const output=await active.prompt(JSON.stringify({listingTitle:title,selectedVariant:variant}),{responseConstraint:schema});
       promptDone=now();
-      return {state:'available',attributes:validate(JSON.parse(output),title,variant)};
-    } catch(error) {scanSession=null;return {state:'failed',attributes:null,errorName:String(error?.name||'Error'),errorMessage:String(error?.message||'Extraction failed').slice(0,300)};}
+      const attributes=validate(JSON.parse(output),title,variant);
+      completedRecords++;
+      return {state:'available',attributes};
+    } catch(error) {failedRecords++;scanSession=null;return {state:'failed',attributes:null,errorName:String(error?.name||'Error'),errorMessage:String(error?.message||'Extraction failed').slice(0,300)};}
     finally {
+      activeSessions--;activeRecords--;analysisJobs.delete(shareJob);
       lastTiming={sessionReused:reused,sessionWaitMs:Math.round(ready-began),inferenceMs:Math.round(promptDone>ready?promptDone-ready:0),totalMs:Math.round(now()-began),inputCharacters:title.length+variant.length};
       globalThis.console?.info('[Filament Finder AI timing]',lastTiming);
       busy=false;
@@ -172,5 +191,5 @@ globalThis.EbayShareAttributes = (() => {
     state=await availability();
     return state;
   }
-  return {availability,startSession,startScanSession:startSession,newSession,extract,download,validate,enrich,weightKg,getLastTiming:()=>lastTiming};
+  return {getStatus,availability,startSession,startScanSession:startSession,newSession,extract,download,validate,enrich,weightKg,getLastTiming:()=>lastTiming};
 })();

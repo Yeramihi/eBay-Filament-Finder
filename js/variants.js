@@ -890,13 +890,14 @@ globalThis.EbayVariants = (() => {
     }
     return output;
   }
-  function attachClearInput(input, button) {
+  function attachClearInput(input, button, onClear=()=>{}) {
     const sync=()=>{button.hidden=!input.value;};
     input.addEventListener('input',sync);
     button.addEventListener('click',()=>{
       input.value='';
       input.dispatchEvent(new Event('input',{bubbles:true}));
       input.focus();
+      onClear();
     });
     sync();
     return sync;

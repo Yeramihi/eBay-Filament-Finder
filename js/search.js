@@ -85,8 +85,8 @@
   const listingInput = root.querySelector('#listing-query');
   for (const field of [input,listingInput]) EbayVariants.attachQueryFormatting?.(field);
   for (const name of ['variant','listing']) EbayCards.searchHelp?.(root.querySelector(`.${name}-query-help`));
-  const syncVariantClear=EbayVariants.attachClearInput?.(input,root.querySelector('.clear-variant-query')) || (()=>{});
-  const syncListingClear=EbayVariants.attachClearInput?.(listingInput,root.querySelector('.clear-listing-query')) || (()=>{});
+  const syncVariantClear=EbayVariants.attachClearInput?.(input,root.querySelector('.clear-variant-query'),applyFilters) || (()=>{});
+  const syncListingClear=EbayVariants.attachClearInput?.(listingInput,root.querySelector('.clear-listing-query'),applyFilters) || (()=>{});
   const validateVariant=EbayVariants.attachQueryValidation?.(input,root.querySelector('#variant-query-error')) || (()=>true);
   const validateListing=EbayVariants.attachQueryValidation?.(listingInput,root.querySelector('#listing-query-error')) || (()=>true);
   const listingFilter = root.querySelector('#listing-filter');

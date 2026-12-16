@@ -355,6 +355,34 @@ globalThis.EbayCards = (() => {
       toggleRow.append(tutorial);
     }
     toolbar.before(toggleRow);
+    const analysisStatus=document.createElement('div');
+    analysisStatus.setAttribute('role','status');
+    analysisStatus.setAttribute('aria-live','polite');
+    analysisStatus.style.cssText='padding:6px 9px;font:12px system-ui;color:#52647a;background:#eef2f7;border-bottom:1px solid #d7e1ed';
+    analysisStatus.textContent='AI analysis: checking status…';
+    toggleRow.after(analysisStatus);
+    let statusPending=false;
+    async function updateAnalysisStatus(){
+      if(statusPending||!analysisStatus.isConnected||!EbayRuntime.active())return;
+      statusPending=true;
+      try{
+        const state=await EbayRuntime.sendMessage({type:'finder-ai-status'});
+        if(!state)return;
+        const n=value=>new Intl.NumberFormat().format(value||0);
+        const active=state.activeSessions||state.outstandingRecords;
+        analysisStatus.textContent=active
+          ? 'AI analysis: '+n(state.activeSessions)+' active sessions · '+n(state.outstandingRecords)+' records outstanding ('+n(state.queuedRecords)+' queued)'
+          : 'AI analysis: idle';
+        if(state.completedRecords)analysisStatus.textContent+=' · '+n(state.completedRecords)+' completed';
+        if(state.failedRecords)analysisStatus.textContent+=' · '+n(state.failedRecords)+' failed or incomplete';
+        analysisStatus.title=Object.entries(state.modes||{}).map(([mode,count])=>mode+': '+n(count)+' outstanding').join('\n');
+      }catch(error){if(!EbayRuntime.expected(error))analysisStatus.textContent='AI analysis status unavailable';}
+      finally{statusPending=false;}
+    }
+    const analysisTimer=setInterval(updateAnalysisStatus,2000);
+    EbayRuntime.onDispose(()=>clearInterval(analysisTimer));
+    setTimeout(updateAnalysisStatus,0);
+
 
     const entries = root.querySelector('.finder-entries');
     const unavailable = document.createElement('details');
