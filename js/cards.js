@@ -57,6 +57,7 @@ globalThis.EbayCards = (() => {
     .photos-only>.finder-virtual-spacer,.photos-only>.finder-empty{grid-column:1/-1}
     .finder-photo-details{box-sizing:border-box;position:fixed;inset:auto;margin:0;width:380px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:10px;border:1px solid #aab7c7;border-radius:10px;background:white;color:#18212f;box-shadow:0 6px 24px #17365d44;overflow:auto;overscroll-behavior:contain;font:13px/1.5 system-ui}
     .photo-details-close{display:block;margin:0 0 8px auto;padding:4px 9px;border:1px solid #aab7c7;border-radius:5px;background:#f4f7fb;color:#17365d;font:12px system-ui;cursor:pointer}
+    .finder-share-action{display:flex;justify-content:flex-end;clear:both;margin-top:6px}.finder-share-button{min-height:28px;padding:3px 8px;border:1px solid #9badc0;border-radius:5px;background:#f4f7fb;color:#17365d;font:600 11px/1.4 system-ui;cursor:pointer}.finder-share-button:hover{background:#e6eff9}.finder-share-button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}.finder-entries.lines .finder-entry:has(>.finder-share-action){position:relative;padding-right:82px;min-height:32px}.finder-entries.lines .finder-share-action{display:inline-flex;position:absolute;right:0;top:0;margin:0;vertical-align:middle}.photos-only>.finder-entry>.finder-share-action{position:absolute;bottom:5px;right:5px;margin:0}.photos-only>.finder-entry>.finder-share-action button{background:#fffffff2;box-shadow:0 1px 4px #0002}
     .finder-entry::after{content:'';display:block;clear:both}.finder-entries.lines{gap:2px;padding:6px 8px}.finder-entries.lines .finder-entry{min-height:0;padding:3px 0;border:0;border-radius:0;background:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}.finder-entries.lines a.finder-entry{color:#174b83!important;text-decoration:underline!important;text-underline-offset:2px}.finder-entries.lines a.finder-entry:hover{background:transparent;color:#0f3158!important}.finder-entry .line-label{display:none}.finder-entries.lines .field{display:none}.finder-entries.lines .line-label{display:inline;font-weight:400}.finder-entries.lines img{display:none}.finder-entries.lines .finder-entry::after{display:none}
   `;
   function emptyState({scanning=false,outOfStock=false}={}) {
@@ -158,11 +159,15 @@ globalThis.EbayCards = (() => {
   const photoAverages=new WeakMap(),photoHidden=new WeakMap();
   function closePhotoPanel() {activePhotoPanel?.close();}
   function photoCard(card,row,format,options) {
-    if(options.photoDetail) return card;
     if(card.tagName==='A') {
       const wrapper=document.createElement('article');wrapper.className=card.className;
       card.className='listing-content';wrapper.append(card);card=wrapper;
     }
+    const share = globalThis.EbayShare?.button(row,format,options.url);
+    if (share) {
+      const action=document.createElement('span');action.className='finder-share-action';action.append(share);card.append(action);
+    }
+    if(options.photoDetail) return card;
     const link=card.querySelector('.listing-content');
     if(link) link.setAttribute('aria-label',`Open ${row.title||'listing'}: ${row.label||''}`);
     if(!card.querySelector('img')&&!card.querySelector('.finder-image')) {
@@ -192,7 +197,7 @@ globalThis.EbayCards = (() => {
       }
       function outside(event) {
         const path=event.composedPath();
-        if(!path.includes(info)&&!path.includes(popup)&&!path.some(node=>node.classList?.contains('finder-tooltip'))) hide();
+        if(!path.includes(info)&&!path.includes(popup)&&!path.some(node=>(node.classList?.contains('finder-tooltip') || node.classList?.contains('finder-share-popover')))) hide();
       }
       function escape(event) {if(event.key==='Escape'&&!event.defaultPrevented) {event.preventDefault();event.stopPropagation();hide();returningFocus=true;info.focus();returningFocus=false;}}
       close.addEventListener('click',()=>{hide();returningFocus=true;info.focus();returningFocus=false;});root.addEventListener('pointerdown',outside,true);root.addEventListener('keydown',escape);window.addEventListener('resize',hide);
@@ -490,5 +495,5 @@ globalThis.EbayCards = (() => {
     root.querySelector('.finder-toggle').setAttribute('aria-expanded', String(expanded));
   }
 
-  return {closeTooltip:()=>{activeTooltip?.();closePhotoPanel();},emptyState, controls, entry, updateHidden, showEntries, setFiltersExpanded, tooltip, searchHelp, updateAverage};
+  return {closeTooltip:()=>{globalThis.EbayShare?.close();activeTooltip?.();closePhotoPanel();},emptyState, controls, entry, updateHidden, showEntries, setFiltersExpanded, tooltip, searchHelp, updateAverage};
 })();

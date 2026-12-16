@@ -2,7 +2,7 @@
 
 Chrome extension for finding filament variants and comparing listing prices on eBay UK and US.
 
-Version 1.6 is developed on `work/1.6`, based on the complete 1.5.5 release. It adds guide search, navigation highlighting, a practical buying walkthrough and an interactive Tutorial on eBay search and listing pages. Version 1.5.5 remains the released baseline on `main`.
+Version 1.6 is developed on `work/1.6`, based on the complete 1.5.5 release. It adds guide search, navigation highlighting, a practical buying walkthrough and an interactive Tutorial on eBay search and listing pages. Each result or variant also has Share deal, with an editable message, a clean variant link and platform sharing links. Version 1.5.5 remains the released baseline on `main`.
 
 ## Main features
 
@@ -18,6 +18,12 @@ Version 1.6 is developed on `work/1.6`, based on the complete 1.5.5 release. It 
 - Individual purchase, Bulk purchase and Mixed bulk average estimates, including supported coupons, caps, quantity offers and percentage-tier banners.
 - Persistent marketplace-specific cache, configurable retention, per-listing actions, hidden listings, price-change notices and storage controls.
 - Batched loading and windowed rendering for large saved collections. Filters and sorting use all loaded rows.
+
+## Sharing deals
+
+Click **Share deal** on a result or variant in List, Tiles or Photos view. Edit the prepared message, copy the message/link, or open Facebook, Reddit, Snapchat, WhatsApp or Telegram. Each platform controls its own login and composer; the user finishes posting or sending there. Instagram opens with a clearly labelled manual copy-and-paste route because its desktop website does not offer an equivalent prefilled composer. No account connection, social SDK or additional extension permission is required.
+
+The clean eBay link keeps the selected variant and drops tracking parameters. Prepared text uses the same price calculations as the finder, includes recognised quantity requirements/coupon conditions and warns about unknown postage or stock. Link previews and images come from the platform and eBay; the finder does not upload an image or control those previews. Reddit receives the first message line as its title; Facebook and Snapchat receive the link. Copy any additional caption you want to use there.
 
 ## User documentation
 

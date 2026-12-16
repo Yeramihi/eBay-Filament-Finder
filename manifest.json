@@ -25,6 +25,7 @@
         "js/dock.js",
         "js/settings.js",
         "js/tutorial.js",
+        "js/share.js",
         "js/cards.js",
         "js/listing-data.js",
         "js/content.js"
@@ -41,6 +42,7 @@
         "js/dock.js",
         "js/settings.js",
         "js/tutorial.js",
+        "js/share.js",
         "js/cards.js",
         "js/search-bridge.js",
         "js/search-view.js",
