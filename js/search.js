@@ -59,7 +59,7 @@
   EbayDock.setCompact(true);
   EbayDock.setAutoCollapsed(!EbaySearchHasFilament());
   EbayDock.mount(host);
-  const syncSort = EbayCards.controls(root,[['title','Listing'],['label','Variant'],['total','Individual price/kg'],['individualItem','Individual price per item'],['spool','Bulk price/kg*'],['average','Mixed bulk price/kg']],(key,direction)=>{requestAi();sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();}, updateCompactWidth);
+  const syncSort = EbayCards.controls(root,[['title','Listing'],['label','Variant'],['total','Individual purchase'],['spool','Bulk purchase*'],['average','Mixed bulk average']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();}, updateCompactWidth);
   const previousPage = root.querySelector('.finder-previous-page');
   const nextPage = root.querySelector('.finder-next-page');
   const pageNumber = root.querySelector('.finder-page-number');
@@ -85,8 +85,8 @@
   const listingInput = root.querySelector('#listing-query');
   for (const field of [input,listingInput]) EbayVariants.attachQueryFormatting?.(field);
   for (const name of ['variant','listing']) EbayCards.searchHelp?.(root.querySelector(`.${name}-query-help`));
-  const syncVariantClear=EbayVariants.attachClearInput?.(input,root.querySelector('.clear-variant-query'),applyFilters) || (()=>{});
-  const syncListingClear=EbayVariants.attachClearInput?.(listingInput,root.querySelector('.clear-listing-query'),applyFilters) || (()=>{});
+  const syncVariantClear=EbayVariants.attachClearInput?.(input,root.querySelector('.clear-variant-query')) || (()=>{});
+  const syncListingClear=EbayVariants.attachClearInput?.(listingInput,root.querySelector('.clear-listing-query')) || (()=>{});
   const validateVariant=EbayVariants.attachQueryValidation?.(input,root.querySelector('#variant-query-error')) || (()=>true);
   const validateListing=EbayVariants.attachQueryValidation?.(listingInput,root.querySelector('#listing-query-error')) || (()=>true);
   const listingFilter = root.querySelector('#listing-filter');
@@ -203,18 +203,6 @@
       EbayCards.updateSort(entry,context.sortKey);
     });
   let renderGeneration = 0, disposed=false;
-  let llmBatchRunning=false,llmAutoSuppressed=false;
-  function suppressAi(){llmAutoSuppressed=true;}
-  function requestAi(){llmAutoSuppressed=false;llmAttempted.clear();}
-  root.addEventListener('finder-ai-terminated',suppressAi);
-  chrome.runtime.onMessage.addListener(message=>{if(message?.type==='finder-ai-terminated')suppressAi();});
-  let llmLimits={records:10,sessions:1};
-  function applyLlmLimits(value){const v=value?.search;llmLimits={records:Math.max(1,Math.min(100,Number(v?.records)||10)),sessions:Math.max(1,Math.min(200,Number(v?.sessions)||1))};}
-  EbayRuntime.local.get('finder:ai:limits').then(saved=>{applyLlmLimits(saved['finder:ai:limits']);render();});
-  chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes['finder:ai:limits']){applyLlmLimits(changes['finder:ai:limits'].newValue);llmAttempted.clear();render();}});
-  const llmAttempted=new Set();
-  const llmKey=row=>JSON.stringify([row.url,row.id,row.label,row.fetchedAt]);
-  EbayDock.onToggle(()=>render());
   let cacheRevision=0, cacheSyncTimer, cacheSyncBusy=false, cacheSyncAgain=false;
   async function render() {
     if(disposed||!EbayRuntime.active()) return;
@@ -262,8 +250,8 @@
         // Compare only the primary price before applying the secondary price;
         // title/variant tie-breakers belong after both numeric comparisons.
         const primary = EbayVariants.comparePrice(
-          {currency:a.currency,average:(averages.get(a.url)?.sortPricePerKg ?? averages.get(a.url)?.amount)},
-          {currency:b.currency,average:(averages.get(b.url)?.sortPricePerKg ?? averages.get(b.url)?.amount)},'average',ascending);
+          {currency:a.currency,average:averages.get(a.url)?.amount},
+          {currency:b.currency,average:averages.get(b.url)?.amount},'average',ascending);
         // Suppress compareSpool's default title-first tie-breaker so variant
         // name is the third level, in the selected direction.
         const secondary = primary ? 0 : EbayVariants.compareSpool(
@@ -273,7 +261,7 @@
           collator.compare(a.title || '',b.title || '');
       }
       if (sortKey === 'spool') return EbayVariants.compareSpool(a,b,ascending);
-      if (['amount','postage','total','individualItem'].includes(sortKey)) return EbayVariants.comparePrice(a,b,sortKey,ascending);
+      if (['amount','postage','total'].includes(sortKey)) return EbayVariants.comparePrice(a,b,sortKey,ascending);
       const order = collator.compare(a[sortKey],b[sortKey]);
       return (ascending ? order : -order) || collator.compare(a.title || '',b.title || '') || collator.compare(a.label || '',b.label || '');
     },()=>generation===renderGeneration);
@@ -299,15 +287,6 @@
     const hiddenSection=root.querySelector('.finder-hidden'),stockSection=root.querySelector('.finder-out-of-stock');
     hiddenSection.hidden=!hiddenEntries.length;hiddenSection.querySelector('summary').textContent=`Hidden (${hiddenEntries.length} listings)`;
     stockSection.hidden=!outOfStock.length;stockSection.querySelector('summary').textContent=`Out of stock variants (${outOfStock.length})`;
-    if(!llmAutoSuppressed&&!EbayDock.isCollapsed()&&!llmBatchRunning) {
-      const pendingWeights=visible.filter(row=>!row.outOfStock&&row.inStock!==false&&row.productAttributesVersion!==5&&!llmAttempted.has(llmKey(row))).slice(0,llmLimits.records*llmLimits.sessions);
-      if(pendingWeights.length) {
-        llmBatchRunning=true;
-        for(const row of pendingWeights)llmAttempted.add(llmKey(row));
-        EbayRuntime.sendMessage({type:'finder-enrich-visible',rows:pendingWeights.map(({url,id,label})=>({url,id,label}))})
-          .catch(EbayRuntime.report).finally(()=>{llmBatchRunning=false;render();});
-      }
-    }
     const context={averages,sortKey};
     virtualView.set(resultsSection.querySelector('.finder-entries'),entries,context,!entries.length&&showResults ? EbayCards.emptyState({scanning:running,outOfStock:outOfStock.length>0}) : null);
     virtualView.set(unrecognisedSection.querySelector('.finder-entries'),unrecognised,context);
@@ -399,30 +378,6 @@
   // An explicitly opened listing replaces its entire saved variant set.
   // Expired data is also removed from the current results and deduplication set.
   chrome.storage.onChanged.addListener((changes,area)=>{
-    if(area==='local') {
-      const updates=new Map(Object.entries(changes)
-        .filter(([key,c])=>key.startsWith('finder:cache:item:')&&Array.isArray(c.newValue?.rows))
-        .map(([key,c])=>[key.slice('finder:cache:item:'.length),c.newValue]));
-      let enriched=false;
-      results=results.map(row=>{
-        let key=row.url;
-        try {const u=new URL(key);const id=u.pathname.match(/^\/itm\/(?:[^/]+\/)?(\d+)/)?.[1];if(id)key=u.origin+'/itm/'+id;}catch{}
-        const entry=updates.get(key);
-        if(!entry||Number.isFinite(row.fetchedAt)&&entry.fetchedAt<row.fetchedAt)return row;
-        const updated=entry.rows.find(r=>String(r.id??'')===String(row.id??'')&&r.label===row.label);
-        if(!updated||updated.productAttributesVersion!==5||
-          (row.productAttributesVersion===5&&row.packWeightKg===updated.packWeightKg&&row.spoolWeightKg===updated.spoolWeightKg&&JSON.stringify(row.productAttributes)===JSON.stringify(updated.productAttributes)))return row;
-        enriched=true;
-        // Replace the row identity so the virtual view rebuilds its price fields.
-        return {...row,productAttributes:updated.productAttributes,productAttributesVersion:5,spoolWeightKg:updated.spoolWeightKg,packWeightKg:updated.packWeightKg,totalWeightKg:updated.totalWeightKg};
-      });
-      if(enriched) {
-        cacheRevision++;
-        render();
-        if([...updates.values()].every(entry=>entry.rows.some(row=>row.productAttributesVersion===5)))return;
-      }
-    }
-
     if(area!=='local') return;
     for(const [key,change] of Object.entries(changes)) if(key.startsWith('finder:cache:missing:')) {
       const url=key.slice('finder:cache:missing:'.length);
@@ -505,7 +460,7 @@
             failures=failures.filter(listing=>listing.url!==item.url);
           }
           // Keep row identities for unchanged cache entries, reusing their tiles.
-          if(old.length===item.rows.length && old.every((row,index)=>row.cached&&row.fetchedAt===item.rows[0].fetchedAt&&row.productAttributesVersion===item.rows[index]?.productAttributesVersion)) continue;
+          if(old.length===item.rows.length && old.every(row=>row.cached&&row.fetchedAt===item.rows[0].fetchedAt)) continue;
           const listing=references.get(item.url);
           groups.set(item.url,item.rows.map(row=>({...listing,...row,url:item.url,title:row.title||listing.title,image:row.image||listing.image})));
         } else if(old.length) {
@@ -641,7 +596,6 @@
   }
 
   async function start({automatic=false}={}) {
-    if(!automatic)requestAi();
     if (running || startBusy || listingActions.size) return;
     startBusy=true;
     try {
@@ -920,7 +874,6 @@
     if (scanMode !== 'background' && (running || visibleJob)) EbayRuntime.sendMessage({type:'visible-scan-cancel'}).catch(() => {});
   });
   function applyFilters() {
-    requestAi();
     const variantValid=validateVariant();
     const listingValid=listingFilter.hidden || validateListing();
     if (!variantValid || !listingValid) return;
@@ -936,7 +889,7 @@
     });
   }
   function applySavedSort(saved) {
-    if (!saved || !['title','label','amount','postage','total','individualItem','spool','average'].includes(saved.key) || typeof saved.ascending !== 'boolean') return;
+    if (!saved || !['title','label','amount','postage','total','spool','average'].includes(saved.key) || typeof saved.ascending !== 'boolean') return;
     sortKey = ['amount','postage'].includes(saved.key) ? 'total' : saved.key; ascending = saved.ascending; render();
   }
   EbayDock.onSortChange(saved => {

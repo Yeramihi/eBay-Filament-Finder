@@ -50,9 +50,6 @@
         </select>
       </div>
       <div class="row">
-        <label for="weight-unit">Spool weight unit</label><select id="weight-unit"><option value="kg">Kilograms (kg)</option><option value="lb">Pounds (lb)</option></select>
-      </div>
-      <div class="row">
         <div class="setting-label"><label for="cache-age">Maximum saved listing age</label><button type="button" class="settings-info" data-help="cache-age-help" aria-label="About saved listing age" aria-controls="cache-age-help" aria-describedby="cache-age-help" aria-expanded="false">ⓘ</button><div id="cache-age-help" class="settings-tooltip" role="tooltip" popover="manual"><strong>Saved listing age</strong><p><b>Default: 1 month (30 days).</b> Saved listings survive browser restarts.</p><p>Age starts at <b>retrieval</b>, not reuse. One month means <b>30 days</b>.</p><p>Changes apply to <b>existing saved listings</b> too. Expiry is calculated from the original retrieval time and your current setting. Shortening the lifetime removes entries already too old; extending it keeps remaining entries longer but cannot restore data already deleted.</p><p>Opening a listing refreshes its saved data.</p></div></div>
         <select id="cache-age"><option value="day">1 day</option><option value="week">1 week</option><option value="month">1 month</option><option value="never">Never dropped</option></select>
       </div>
@@ -61,7 +58,6 @@
         <input id="parallel" type="number" min="1" max="999" step="1" required aria-describedby="scan-help">
       </div>
     </fieldset>
-    <fieldset><legend>AI analysis limits</legend><p>Changes apply to newly queued analysis. Running requests finish with their current limits.</p><table><thead><tr><th>Analysis type</th><th>Records per request (1–100)</th><th>Parallel sessions (1–200)</th></tr></thead><tbody><tr><th scope="row">Scan</th><td><input aria-label="Scan records per session" type="number" min="1" max="100" step="1" required data-ai-mode="scan" data-ai-field="records"></td><td><input aria-label="Scan parallel sessions" type="number" min="1" max="200" step="1" required data-ai-mode="scan" data-ai-field="sessions"></td></tr><tr><th scope="row">Cache catch-up</th><td><input aria-label="Cache catch-up records per session" type="number" min="1" max="100" step="1" required data-ai-mode="cache" data-ai-field="records"></td><td><input aria-label="Cache catch-up parallel sessions" type="number" min="1" max="200" step="1" required data-ai-mode="cache" data-ai-field="sessions"></td></tr><tr><th scope="row">Filtered results</th><td><input aria-label="Filtered results records per session" type="number" min="1" max="100" step="1" required data-ai-mode="search" data-ai-field="records"></td><td><input aria-label="Filtered results parallel sessions" type="number" min="1" max="200" step="1" required data-ai-mode="search" data-ai-field="sessions"></td></tr><tr><th scope="row">Listing page</th><td><input aria-label="Listing page records per session" type="number" min="1" max="100" step="1" required data-ai-mode="listing" data-ai-field="records"></td><td><input aria-label="Listing page parallel sessions" type="number" min="1" max="200" step="1" required data-ai-mode="listing" data-ai-field="sessions"></td></tr></tbody></table></fieldset>
     <fieldset id="storage">
       <legend>Storage</legend>
       <div class="row">

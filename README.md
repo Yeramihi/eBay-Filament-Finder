@@ -12,7 +12,7 @@ Version 1.6 is developed on `work/1.6`, based on the complete 1.5.5 release. It 
 - Live grouping feedback for typing and pasting, submit-time error messages, clear and help controls, and a 512-character limit per field.
 - Automatic scan enabled by default, gated by filament detection. New or expired listings are retrieved; fresh cache is reused. Stop/Escape pauses processing until Scan resumes it.
 - Background, Visible tabs and Mixed scan modes, with manual verification recovery.
-- Automatic caching requires filament in the listing title. Manually opening an unrelated listing panel explicitly includes it. Listing pages also offer Remove from cache.
+- Automatic caching requires filament in the listing title or description. Manually opening an unrelated listing panel explicitly includes it. Listing pages also offer Remove from cache.
 - Separate Results, Not recognised types, Auctions, Hidden and Out of stock categories. Auctions start collapsed and prices are current bids.
 - Compact Tiles show listing/variant names and the selected sort value; click ⓘ for all other details. Share deal sits at the right of the shared action row.
 - List, Tiles and Photos views. The View button cycles them and saves search/listing preferences independently.
@@ -24,13 +24,7 @@ Version 1.6 is developed on `work/1.6`, based on the complete 1.5.5 release. It 
 
 Click **Share deal** on a result or variant in List, Tiles or Photos view. Edit the prepared message, copy the message/link, or open Facebook, Reddit, Snapchat, WhatsApp or Telegram. Each platform controls its own login and composer; the user finishes posting or sending there. Facebook, Snapchat, Instagram and Reddit have **copy + open** buttons: these copy the full edited message and link before opening the platform. Paste the text there if the platform does not fill it in. If clipboard access is denied, the panel explains how to copy manually and provides an explicit Open link. No account connection, social SDK or additional extension permission is required.
 
-Generated posts use plain text and emojis: a product heading, identifiable selected-variant attributes, estimated individual and bulk prices, required quantities and the actual calculated order total, offer/coupon conditions, one direct variant link and a localised price-check time with timezone. Prices use the browser locale and marketplace currency. Every post ends with “🔍 Found with eBay Filament Finder – a free Chrome extension.” Bulk totals come from the pricing engine before per-item rounding; offer selection and existing price calculations are unchanged.
-
-Optional product extraction uses Chrome’s built-in Prompt API locally. Availability is checked for each post. Only the listing title and selected variant text are sent to the local model, which returns structured, evidenced attributes or null. Dedicated product fields take priority. No pricing, offer, URL or final-post generation is delegated to the model. The normal post is available immediately, using the original title and selected variant when extraction is not ready. Late results do not overwrite edited or already-copied posts.
-
-When a model is downloadable, **Set up local product details** opens a bundled setup page. Its explicit **Download local model** button calls Chrome’s supported API under a user gesture, displays download progress, and leaves sharing usable while Chrome downloads. No AI permission, cloud API, API key or third-party AI server is used. Unsupported browsers, download failures, invalid model output and inference failures retain the deterministic fallback. This feature is optional; the extension still supports its existing minimum Chrome version.
-
-Facebook, Snapchat and Instagram use a copied-message handoff. Reddit also receives a text-post draft; WhatsApp and Telegram receive prepared text. Edited posts keep the direct variant link and mandatory attribution without duplicate links. Link previews remain controlled by the platform and eBay; no image is uploaded.
+The clean eBay link keeps the selected variant and drops tracking parameters. Prepared text uses the same price calculations as the finder, includes recognised quantity requirements/coupon conditions and warns about unknown postage or stock. Link previews and images come from the platform and eBay; the finder does not upload an image or control those previews. WhatsApp and Telegram receive the full message directly. Reddit receives a text-post URL with the first message line as its title and the full message plus link in the body; because Reddit interfaces can ignore body parameters, its button also copies the text for pasting. Facebook and Snapchat receive the listing link, with the full message copied for the user to paste. Instagram opens with the message copied for manual pasting.
 
 ## User documentation
 
@@ -48,34 +42,8 @@ Run `node --test tests/*.test.cjs`. Release checks also validate bundled page li
 
 `ebay-filament-finder-1.5.5.zip` contains `manifest.json` at its root, plus runtime JavaScript, styles, HTML and images. It excludes tests, Git data, development files, store artwork and previous ZIPs. Archives are ignored by Git; release source is committed and pushed to its version branch.
 
-Local AI receives only listing titles and selected variant options. Unknown weights count as 1 kg per item for sorting.
+The manifest includes access to eBay’s separate description host (`*.ebaydesc.com`) so relevance checks can read the seller’s listing description.
 
 ## History and workflow
 
 The original import was version 1.3, preserved by tag `v1.3`. Version branches follow `work/<version>` and start from the latest `origin/main`; see `AGENTS.md` for standing commit and synchronisation instructions.
-
-### AI processing settings and development tools
-
-Settings → **AI analysis limits** controls records per request and parallel
-sessions separately for Scan, Cache catch-up, Filtered results, and Listing page.
-Changes apply to newly queued work. Listing visits cache all fresh variants, but
-queue AI analysis only for variants matching the restored filter. Newly opened listing pages take priority
-over older listing batches waiting for a session; running requests finish first.
-
-The unpacked development manifest has a version name ending in `-dev`:
-- **Terminate all AI sessions (dev)** beside the analysis status aborts session
-  creation, destroys tracked sessions, cancels waiting work, and immediately allows new sessions. It does not restart the cancelled listing; opening or reloading a listing starts
-  fresh analysis.
-- **Inspect AI (dev)** on each variant opens an independent session and shows
-  its exact request, raw response, validated attributes, and timing. It never
-  updates the variant or cache, and can be used after terminating queued work.
-
-Before publishing, create the extension archive with:
-
-```sh
-python3 scripts/package.py /path/to/ebay-filament-finder.zip
-```
-
-This strips development-only controls and message handlers and removes the
-development version name. Do not use Chrome's generic Pack extension command
-or zip the working folder directly for a store submission.

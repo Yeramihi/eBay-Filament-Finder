@@ -1,21 +1,5 @@
 globalThis.EbayCards = (() => {
   'use strict';
-  let weightUnit='kg';
-  const weightNodes=new Set();
-  function weightText(kg,quantity,total,unit=weightUnit) {
-    const number=new Intl.NumberFormat(navigator.language,{maximumFractionDigits:3});
-    const weight=value=>number.format(value/(unit==='lb'?.45359237:1))+' '+unit;
-    if(!(Number.isFinite(kg)&&kg>0))return Number.isFinite(total)&&total>0?'Total filament weight: '+weight(total)+' · spool breakdown unknown':'';
-    if(Number.isSafeInteger(quantity)&&quantity>0) {
-      const pack=Number.isFinite(total)&&total>0?total:kg*quantity;
-      return 'Pack: '+number.format(quantity)+(quantity===1?' spool × ':' spools × ')+weight(kg)+' each · '+weight(pack)+' total';
-    }
-    return 'Spool weight: '+weight(kg)+' each · pack quantity unknown';
-  }
-  function updateWeights(){for(const node of weightNodes){if(!node.isConnected){weightNodes.delete(node);continue;}node.textContent=weightText(Number(node.dataset.kg),Number(node.dataset.quantity),Number(node.dataset.totalKg));}}
-
-  EbayRuntime.local.get('finder:weightUnit').then(saved=>{weightUnit=saved['finder:weightUnit']==='lb'?'lb':'kg';updateWeights();});
-  chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes['finder:weightUnit']){weightUnit=changes['finder:weightUnit'].newValue==='lb'?'lb':'kg';updateWeights();}});
   const css = `
     :host{display:block;height:100%}
     .finder-layout{height:100%;display:flex;flex-direction:column;overflow:hidden}
@@ -183,41 +167,16 @@ globalThis.EbayCards = (() => {
       const wrapper=document.createElement('article');wrapper.className=card.className;
       card.className='listing-content';wrapper.append(card);card=wrapper;
     }
-    const share = globalThis.EbayShare?.button(row,format,options.url,()=>photoAverages.get(card));
+    const share = globalThis.EbayShare?.button(row,format,options.url);
     const cacheActions=card.querySelector('.listing-cache-actions');
     const footer=document.createElement('div');footer.className='finder-entry-actions';
     if(cacheActions)footer.append(cacheActions);
     if (share) {
       const action=document.createElement('span');action.className='finder-share-action';action.append(share);footer.append(action);
     }
-    /* DEV_ONLY_START */
-    if(chrome.runtime.getManifest().version_name?.endsWith('-dev')&&!row.hiddenPreview&&!row.outOfStock&&row.inStock!==false){
-      const inspect=document.createElement('button');inspect.type='button';inspect.className='finder-button';
-      inspect.textContent='Inspect AI (dev)';
-      inspect.setAttribute('aria-label','Inspect AI: '+(row.label||row.title));
-      inspect.addEventListener('click',async event=>{
-        event.preventDefault();event.stopPropagation();
-        const dialog=document.createElement('dialog');
-        dialog.style.cssText='max-width:min(850px,90vw);max-height:85vh;overflow:auto;padding:18px;border:2px solid #17365d;border-radius:10px;background:white;color:#18212f;font:14px system-ui';
-        const title=document.createElement('h2');title.textContent='AI request and response (development)';
-        const close=document.createElement('button');close.type='button';close.textContent='Close';close.addEventListener('click',()=>dialog.close());
-        const output=document.createElement('pre');output.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
-        output.textContent='Running an independent session…\n'+JSON.stringify({listingTitle:row.title,selectedVariant:row.label,values:row.values},null,2);
-        dialog.append(title,close,output);card.getRootNode().append(dialog);
-        // Cards may not yet be mounted when their handlers are created.
-        if(!dialog.isConnected)document.body.append(dialog);
-        dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
-        try{
-          const response=await EbayRuntime.sendMessage({type:'finder-ai-inspect',row:{title:row.title||'',label:row.label||'',values:row.values}});
-          output.textContent=JSON.stringify(response,null,2);
-        }catch(error){output.textContent='Inspection failed: '+error.message;}
-      });
-      footer.append(inspect);
-    }
-    /* DEV_ONLY_END */
     if(options.photoDetail) {
       card.classList.toggle('finder-full-details',true);
-      if(footer.childNodes.length)card.append(footer);
+      if(cacheActions||share)card.append(footer);
       return card;
     }
     let tileInfo;
@@ -229,7 +188,7 @@ globalThis.EbayCards = (() => {
       summary.append(value,tileInfo);card.append(summary);
       updateSort(card,'total');
     }
-    if(footer.childNodes.length)card.append(footer);
+    if(cacheActions||share)card.append(footer);
     const link=card.querySelector('.listing-content');
     if(link) link.setAttribute('aria-label',`Open ${row.title||'listing'}: ${row.label||''}`);
     if(!card.querySelector('img')&&!card.querySelector('.finder-image')) {
@@ -286,7 +245,7 @@ globalThis.EbayCards = (() => {
     const identity=key==='title'||key==='label';
     summary.classList.toggle('identity-sort',identity);value.hidden=identity;
     const selected=fields.find(field=>field.classList.contains('field')&&(field.dataset.sortField===key||field.dataset.sortAlias===key));
-    const labels={individualItem:'Individual price per item',total:'Individual price/kg',spool:'Bulk price/kg*',average:'Mixed bulk price/kg'};
+    const labels={total:'Individual purchase',spool:'Bulk purchase*',average:'Mixed bulk average'};
     value.textContent=identity?'':selected?.dataset.summaryText||`${labels[key]||'Price'}: Unknown`;
   }
   const averageStates = new WeakMap();
@@ -300,9 +259,9 @@ globalThis.EbayCards = (() => {
     if(!average){updateSort(item,sortKey);return;}
     const field=document.createElement('span');field.className='field average-price';field.dataset.sortField='average';field.classList.toggle('sort-active',sortKey==='average');
     const money=amount=>format({amount,currency:average.currency,approximate:average.approximate});
-    const priceText = `${Number.isFinite(average.pricePerKg)?money(average.pricePerKg)+'/kg':money(average.amount)+'/item (weight pending)'}${average.offer ? ` (${average.offer.quantity}-item offer)` : ''}${average.shippingUnknown||average.offer?.shippingUnknown ? ' ⚠' : ''}`;
-    field.dataset.summaryText=`Mixed bulk price/kg: ${priceText} ⚗`;
-    field.append(document.createTextNode(`Mixed bulk price/kg: ${priceText} `));
+    const priceText = `${money(average.amount)}${average.offer ? `/item (${average.offer.quantity}-item offer)` : ''}${average.shippingUnknown||average.offer?.shippingUnknown ? ' ⚠' : ''}`;
+    field.dataset.summaryText=`Mixed bulk average: ${priceText} ⚗`;
+    field.append(document.createTextNode(`Mixed bulk average: ${priceText} `));
 
     const marker=document.createElement('span');marker.className='experimental-marker';
     marker.textContent='⚗';marker.setAttribute('aria-hidden','true');
@@ -336,7 +295,7 @@ globalThis.EbayCards = (() => {
     const total=item.querySelector('[data-sort-field="total"]');
     if(total)total.after(field);else item.append(field);
     const compact=item.querySelector('.line-label');
-    if(compact){const part=document.createElement('span');part.className='line-part average-compact';part.dataset.sortField='average';part.classList.toggle('sort-active',sortKey==='average');part.textContent=` → Mixed bulk price/kg: ${priceText} ⚗`;compact.append(part);tooltip(part,details); }
+    if(compact){const part=document.createElement('span');part.className='line-part average-compact';part.dataset.sortField='average';part.classList.toggle('sort-active',sortKey==='average');part.textContent=` → Mixed bulk average: ${priceText} ⚗`;compact.append(part);tooltip(part,details); }
     updateSort(item,sortKey);
   }
   function controls(root,keys,onSort,onFiltersToggle) {
@@ -381,48 +340,6 @@ globalThis.EbayCards = (() => {
       toggleRow.append(tutorial);
     }
     toolbar.before(toggleRow);
-    const analysisStatus=document.createElement('div');
-    analysisStatus.setAttribute('role','status');
-    analysisStatus.setAttribute('aria-live','polite');
-    analysisStatus.style.cssText='padding:6px 9px;font:12px system-ui;color:#52647a;background:#eef2f7;border-bottom:1px solid #d7e1ed';
-    analysisStatus.textContent='AI analysis: checking status…';
-    toggleRow.after(analysisStatus);
-    /* DEV_ONLY_START */
-    if(chrome.runtime.getManifest().version_name?.endsWith('-dev')){
-      const stopAI=document.createElement('button');stopAI.type='button';stopAI.className='finder-button';
-      stopAI.textContent='Terminate all AI sessions (dev)';
-      stopAI.title='Cancel existing sessions and queued work. Open or reload a listing to start fresh analysis.';
-      analysisStatus.after(stopAI);
-      stopAI.addEventListener('click',async()=>{
-        root.dispatchEvent(new Event('finder-ai-terminated'));
-        stopAI.disabled=true;
-        try{await EbayRuntime.sendMessage({type:'finder-ai-terminate'});await updateAnalysisStatus();}
-        finally{stopAI.disabled=false;}
-      });
-    }
-    /* DEV_ONLY_END */
-    let statusPending=false;
-    async function updateAnalysisStatus(){
-      if(statusPending||!analysisStatus.isConnected||!EbayRuntime.active())return;
-      statusPending=true;
-      try{
-        const state=await EbayRuntime.sendMessage({type:'finder-ai-status'});
-        if(!state)return;
-        const n=value=>new Intl.NumberFormat().format(value||0);
-        const active=state.activeSessions||state.outstandingRecords;
-        analysisStatus.textContent=state.stopped?'AI analysis: cancelling current sessions…':active
-          ? 'AI analysis: '+n(state.activeSessions)+' active sessions · '+n(state.outstandingRecords)+' records outstanding ('+n(state.queuedRecords)+' queued)'
-          : 'AI analysis: idle';
-        if(state.completedRecords)analysisStatus.textContent+=' · '+n(state.completedRecords)+' completed';
-        if(state.failedRecords)analysisStatus.textContent+=' · '+n(state.failedRecords)+' failed or incomplete';
-        analysisStatus.title=Object.entries(state.modes||{}).map(([mode,count])=>mode+': '+n(count)+' outstanding').join('\n');
-      }catch(error){if(!EbayRuntime.expected(error))analysisStatus.textContent='AI analysis status unavailable';}
-      finally{statusPending=false;}
-    }
-    const analysisTimer=setInterval(updateAnalysisStatus,2000);
-    EbayRuntime.onDispose(()=>clearInterval(analysisTimer));
-    setTimeout(updateAnalysisStatus,0);
-
 
     const entries = root.querySelector('.finder-entries');
     const unavailable = document.createElement('details');
@@ -525,25 +442,15 @@ globalThis.EbayCards = (() => {
       }
     } catch { /* Retain the placeholder for malformed image URLs. */ }}
     const fields=[];
-    function field(label,value,tooltip,estimate=false){if(!value)return;const span=document.createElement('span');span.className='field'+(['Listing','Variant'].includes(label)?' identity-field':'')+(estimate?' estimate':'');span.dataset.sortField=({'Listing':'title','Variant':'label','Individual purchase':'total','Individual price per item':'individualItem','Bulk purchase*':'spool'})[label]||'';if(row.singleItem&&label==='Listing')span.dataset.sortAlias='label';span.textContent=`${({'Individual purchase':'Individual price/kg','Bulk purchase*':'Bulk price/kg*'})[label]||label}: ${value}`;span.dataset.summaryText=span.textContent;fields.push(span.textContent+(tooltip&&tooltip!==span.textContent?`\n${tooltip}`:''));if(tooltip)EbayCards.tooltip(span,tooltip);item.append(span);}
+    function field(label,value,tooltip,estimate=false){if(!value)return;const span=document.createElement('span');span.className='field'+(['Listing','Variant'].includes(label)?' identity-field':'')+(estimate?' estimate':'');span.dataset.sortField=({'Listing':'title','Variant':'label','Individual purchase':'total','Bulk purchase*':'spool'})[label]||'';if(row.singleItem&&label==='Listing')span.dataset.sortAlias='label';span.textContent=`${label}: ${value}`;span.dataset.summaryText=span.textContent;fields.push(span.textContent+(tooltip&&tooltip!==span.textContent?`\n${tooltip}`:''));if(tooltip)EbayCards.tooltip(span,tooltip);item.append(span);}
     if(search||row.singleItem)field('Listing',row.title||row.label);
     if(!row.singleItem)field('Variant',row.label);
     if(row.isAuction)field('Sale type','Auction — current bid; final price may change');
     const ambiguousTypes=EbayVariants.ambiguousFilamentTypes?.(row) || [];
     if(ambiguousTypes.length)field('Material','Not recognised types',`No variant choices are available. The title names ${ambiguousTypes.join(', ')}, so the actual filament type cannot be identified reliably.`);
-    if((Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0)||(Number.isFinite(row.packWeightKg)&&row.packWeightKg>0)){
-      const node=document.createElement('span');node.className='field';
-      const quantity=row.productAttributes?.packQuantity;
-      node.dataset.kg=Number.isFinite(row.spoolWeightKg)?row.spoolWeightKg:'';
-      if(Number.isSafeInteger(quantity))node.dataset.quantity=quantity;
-      if(Number.isFinite(row.packWeightKg))node.dataset.totalKg=row.packWeightKg;
-      node.textContent=weightText(row.spoolWeightKg,quantity,row.packWeightKg);
-      fields.push(node.textContent);weightNodes.add(node);item.append(node);
-    }
-    field('Individual purchase',EbayVariants.displayPerKg(row,format),EbayVariants.priceTooltip(row));
-    field('Individual price per item',EbayVariants.displayTotal(row,format),EbayVariants.priceTooltip(row));
+    field('Individual purchase',EbayVariants.displayTotal(row,format),EbayVariants.priceTooltip(row));
     const coupon=EbayVariants.totalEstimate(row).coupon;if(coupon)field(coupon.source==='subtitle' ? 'Advertised coupon' : 'Coupon',`−${EbayVariants.couponLabel(coupon)}`,EbayVariants.priceTooltip(row));
-    field('Bulk purchase*',EbayVariants.displayPerKg(row,format,true),EbayVariants.spoolTooltip(row,EbayVariants.spoolEstimate(row)),true);
+    field('Bulk purchase*',EbayVariants.displaySpool(row,format),EbayVariants.spoolTooltip(row,EbayVariants.spoolEstimate(row)),true);
     field('Offer',EbayVariants.spoolLabel(row),EbayVariants.spoolTooltip(row,EbayVariants.spoolEstimate(row)));
     if(row.cached && Number.isFinite(row.fetchedAt)) {
       const age=Math.max(0,Date.now()-row.fetchedAt);
@@ -556,9 +463,8 @@ globalThis.EbayCards = (() => {
     const compact=document.createElement('span');compact.className='line-label';
     for(const [key,text] of [
       ['label',(row.cached?'[Cached] ':'')+(row.label||row.title||'Listing')],
-      ['total',EbayVariants.displayPerKg(row,format)],
-      ['individualItem',EbayVariants.displayTotal(row,format)+'/item'],
-      ['spool',EbayVariants.displayPerKg(row,format,true)]
+      ['total',EbayVariants.displayTotal(row,format)],
+      ['spool',EbayVariants.displaySpool(row,format)]
     ]){
       if(compact.childNodes.length)compact.append(document.createTextNode(' → '));
       const part=document.createElement('span');part.className='line-part';part.dataset.sortField=key;

@@ -1,4 +1,4 @@
-importScripts('variants.js', 'listing-cache.js', 'visible-scanner.js', 'share-attributes.js');
+importScripts('variants.js', 'listing-cache.js', 'visible-scanner.js');
 
 
 async function listingIsFilament(html, sourceTab) {
@@ -6,42 +6,18 @@ async function listingIsFilament(html, sourceTab) {
   if(Number.isInteger(sourceTab)) {
     try {const parsed=await chrome.tabs.sendMessage(sourceTab,{type:'parse-listing-relevance',html});if(parsed && typeof parsed.relevant==='boolean')info=parsed;} catch {}
   }
-  return info.relevant;
+  if(info.relevant) return true;
+  if(!info.descriptionUrl) return false;
+  const url=new URL(info.descriptionUrl,'https://www.ebay.com');
+  if(url.protocol!=='https:' || !/(?:^|\.)ebaydesc\.com$/.test(url.hostname)) return false;
+  const response=await fetch(url.href,{credentials:'omit',signal:AbortSignal.timeout(10000)});
+  if(!response.ok) throw new Error('Could not verify the listing description.');
+  const description=(await response.text()).replace(/<(script|style|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ').replace(/<[^>]*>/g,' ');
+  return EbayVariants.hasFilamentText(description);
 }
 
 let hiddenChanges=Promise.resolve();
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  /* DEV_ONLY_START */
-  if(message?.type==='finder-ai-inspect'&&sender.id===chrome.runtime.id&&chrome.runtime.getManifest().version_name?.endsWith('-dev')){
-    const row=message.row;
-    if(!row||typeof row.title!=='string'||typeof row.label!=='string'){respond({error:'Invalid variant data.'});return;}
-    EbayShareAttributes.debugAnalyze(row).then(respond,error=>respond({error:error.message}));
-    return true;
-  }
-
-  if(message?.type==='finder-ai-terminate'&&sender.id===chrome.runtime.id&&chrome.runtime.getManifest().version_name?.endsWith('-dev')) {
-    (async()=>{
-      const tabs=await chrome.tabs.query({url:['https://*.ebay.co.uk/*','https://*.ebay.com/*']});
-      await Promise.allSettled(tabs.map(tab=>chrome.tabs.sendMessage(tab.id,{type:'finder-ai-terminated'})));
-      const result=await EbayShareAttributes.terminateAll();
-      await EbayListingCache.resetAiWork();return result;
-    })().then(respond,error=>respond({error:error.message}));return true;
-  }
-  /* DEV_ONLY_END */
-  if(message?.type==='finder-ai-status'&&sender.id===chrome.runtime.id){respond(EbayShareAttributes.getStatus());return;}
-  if (['finder-share-attributes','finder-share-ai-setup'].includes(message?.type) && sender.id===chrome.runtime.id) {
-    (async()=>{
-      const source=new URL(sender.url);
-      if(!/^https:\/\/(?:www\.)?ebay\.(?:co\.uk|com)$/.test(source.origin))throw new Error('Unsupported sharing source.');
-      if(message.type==='finder-share-ai-setup') {
-        await chrome.tabs.create({url:chrome.runtime.getURL('html/share-ai-setup.html')});
-        return {opened:true};
-      }
-      if(typeof message.title!=='string'||typeof message.variant!=='string'||message.title.length>2000||message.variant.length>3000)throw new Error('Invalid listing title or selected variant.');
-      return EbayShareAttributes.extract(message.title,message.variant,message.needed!==false);
-    })().then(respond,()=>respond({state:'unavailable',attributes:null}));
-    return true;
-  }
   if (['finder-page-session-get','finder-page-session-set'].includes(message?.type) && sender.id === chrome.runtime.id) {
     (async()=>{
       const source=new URL(sender.url);
@@ -57,6 +33,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       if(message.type==='finder-page-session-get') return {data:await chrome.storage.session.get(keys)};
       await chrome.storage.session.set(message.patch);return {saved:true};
     })().then(respond,error=>respond({error:error.message}));
+    return true;
+  }
+  if (message?.type === 'finder-listing-relevance' && sender.id === chrome.runtime.id) {
+    (async()=>{
+      EbayListingCache.canonical(sender.url);
+      return {relevant:await listingIsFilament(String(message.html || ''),sender.tab?.id)};
+    })().then(respond,error=>respond({relevant:false,error:error.message}));
     return true;
   }
   if (message?.type === 'finder-missing-clear' && sender.id === chrome.runtime.id) {
@@ -100,11 +83,6 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       .then(respond,error=>respond({error:error.message}));
     return true;
   }
-  if(message?.type==='finder-enrich-visible'&&sender.id===chrome.runtime.id) {
-    const requests=Array.isArray(message.rows)?message.rows.slice(0,20000):[];
-    EbayListingCache.enrichVisible(requests,sender.tab?.id).then(respond,()=>respond({queued:false}));
-    return true;
-  }
   if (message?.type === 'finder-cache-read' && sender.id === chrome.runtime.id) {
     EbayListingCache.getMany(message.urls || []).then(items=>respond({items}),error=>respond({error:error.message}));
     return true;
@@ -127,7 +105,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       if(message.filamentVerified!==true && message.manuallyIncluded!==true) return {saved:false,irrelevant:true};
       // An explicitly opened listing is fresh even if eBay omits stock for a
       // variant. Preserve that unknown status rather than retaining old data.
-      const result=await EbayListingCache.refreshFromPage(url,message.rows.map(row=>({...row,filamentVerified:message.filamentVerified===true,manuallyIncluded:message.manuallyIncluded===true})),message.baseline,Number.isFinite(message.pageOpenedAt) ? message.pageOpenedAt : Date.now(),Array.isArray(message.analysisRows)?message.analysisRows:null);
+      const result=await EbayListingCache.refreshFromPage(url,message.rows.map(row=>({...row,filamentVerified:message.filamentVerified===true,manuallyIncluded:message.manuallyIncluded===true})),message.baseline,Number.isFinite(message.pageOpenedAt) ? message.pageOpenedAt : Date.now());
       return result.persisted ? {saved:true,fetchedAt:result.fetchedAt,priceChanges:result.priceChanges,superseded:result.superseded===true} : {saved:false,error:result.cacheError,priceChanges:result.priceChanges};
     })().then(respond,error=>respond({saved:false,error:error.message}));
     return true;
@@ -194,25 +172,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   return true;
 });
 
-// Start warming as soon as navigation begins; completion also covers restored tabs.
-function warmShareModel() {
-  // startSession checks availability and shares any session creation already in progress.
-  EbayShareAttributes.startScanSession().catch(error=>console.warn('Local share model warm-up failed:',error?.name||'Error'));
-}
-function isFinderPage(url) {
-  return /^https:\/\/(?:[^/]+\.)?ebay\.(?:co\.uk|com)\/(?:itm|sch)\//i.test(url||'');
-}
-chrome.tabs.onUpdated.addListener((id,change,tab) => {
-  EbayVisibleScanner.updated(id,change).catch(console.error);
-  const url=change.url||tab?.url||'';
-  if(/^https:\/\/(?:[^/]+\.)?ebay\.(?:co\.uk|com)\//i.test(url)) {
-    if(change.status==='loading'||change.status==='complete'||change.url)warmShareModel();
-    if(change.status==='complete'&&!isFinderPage(url))EbayListingCache.enrichMissing(new URL(url).origin).catch(console.error);
-  }
-});
-chrome.runtime.onStartup.addListener(warmShareModel);
-chrome.runtime.onInstalled.addListener(warmShareModel);
-chrome.tabs.onRemoved.addListener(id => { EbayListingCache.releaseSearchSession(id); EbayVisibleScanner.removed(id).catch(console.error); });
+chrome.tabs.onUpdated.addListener((id,change) => { EbayVisibleScanner.updated(id,change).catch(console.error); });
+chrome.tabs.onRemoved.addListener(id => { EbayVisibleScanner.removed(id).catch(console.error); });
 
 // Release notes are bundled with the extension and can be revisited from its icon.
 const SETTINGS_MENU = 'finder-settings';
