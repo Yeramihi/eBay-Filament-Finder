@@ -259,11 +259,11 @@ globalThis.EbayVariants = (() => {
       saving,coupon,shippingUnknown:!hasPostage};
   }
   function perKg(row,amount) {
-    return Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0&&Number.isFinite(amount) ? amount/row.spoolWeightKg : null;
+    return Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0&&Number.isFinite(amount) ? amount/row.spoolWeightKg : amount;
   }
   function displayPerKg(row,format,bulk=false) {
     const estimate=bulk?spoolEstimate(row):totalEstimate(row),amount=perKg(row,estimate.amount);
-    return amount===null?'Weight unavailable':format({...row,amount,approximate:row.approximate||row.totalApproximate})+'/kg'+(estimate.shippingUnknown?' ⚠':'');
+    return !Number.isFinite(amount)?'Price unavailable':format({...row,amount,approximate:row.approximate||row.totalApproximate})+(Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0?'/kg':'/item (weight pending)')+(estimate.shippingUnknown?' ⚠':'');
   }
   function displayTotal(row, format) {
     const estimate = totalEstimate(row);

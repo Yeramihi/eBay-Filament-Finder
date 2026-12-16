@@ -117,23 +117,33 @@ globalThis.EbayListingCache = (() => {
     if(keys.length) await chrome.storage.local.remove(keys);
     return {cleared:true,count:keys.length};
   });
-  async function enrichResult(value,result) {
-    if(!result?.rows||!globalThis.EbayShareAttributes?.enrich)return result;
-    await EbayShareAttributes.enrich(result.rows);
-    await serial(async()=>{
-      const key=prefix+canonical(value),saved=(await chrome.storage.local.get(key))[key];
-      if(!saved||saved.fetchedAt!==result.rows[0]?.fetchedAt)return;
-      saved.rows=result.rows.map(({cached,fetchedAt,...row})=>row);
-      await chrome.storage.local.set({[key]:saved});
-    });
+  const enriching=new Set();
+  function enrichLater(value,result) {
+    if(!result?.rows?.some(row=>row.productAttributesVersion!==1)||!globalThis.EbayShareAttributes?.enrich)return result;
+    const url=canonical(value);
+    if(enriching.has(url))return result;
+    enriching.add(url);
+    const rows=result.rows.map(row=>({...row})),fetchedAt=rows[0]?.fetchedAt;
+    EbayShareAttributes.enrich(rows).then(()=>serial(async()=>{
+      const key=prefix+url,saved=(await chrome.storage.local.get(key))[key];
+      if(!saved||saved.fetchedAt!==fetchedAt)return;
+      let changed=false;
+      saved.rows=saved.rows.map((row,index)=>{
+        const enriched=rows[index];
+        if(!enriched||enriched.productAttributesVersion!==1||row.productAttributesVersion===1)return row;
+        changed=true;
+        return {...row,productAttributes:enriched.productAttributes,productAttributesVersion:1,spoolWeightKg:enriched.spoolWeightKg};
+      });
+      if(changed)await chrome.storage.local.set({[key]:saved});
+    })).catch(console.error).finally(()=>enriching.delete(url));
     return result;
   }
-  const get=async value=>enrichResult(value,await serial(()=>read(value)));
-  const getMany=async values=>{const items=await serial(()=>readMany(values));for(const item of items)await enrichResult(item.url,item);return items;};
-  const getAll=origin=>serial(()=>readAll(origin));
+  const get=async value=>enrichLater(value,await serial(()=>read(value)));
+  const getMany=async values=>{const items=await serial(()=>readMany(values));for(const item of items)enrichLater(item.url,item);return items;};
+  const getAll=async origin=>{const items=await serial(()=>readAll(origin));for(const item of items)enrichLater(item.url,item);return items;};
   const getIndex=origin=>serial(()=>readAll(origin,true));
-  const put=async(value,rows)=>{if(globalThis.EbayShareAttributes?.enrich)await EbayShareAttributes.enrich(rows);return serial(()=>write(value,rows));};
-  const refreshFromPage=async(value,rows,baseline,pageOpenedAt)=>{if(globalThis.EbayShareAttributes?.enrich)await EbayShareAttributes.enrich(rows);return serial(()=>refresh(value,rows,baseline,pageOpenedAt));};
+  const put=async(value,rows)=>enrichLater(value,await serial(()=>write(value,rows)));
+  const refreshFromPage=async(value,rows,baseline,pageOpenedAt)=>enrichLater(value,await serial(()=>refresh(value,rows,baseline,pageOpenedAt)));
   const remove=value=>serial(()=>chrome.storage.local.remove(prefix+canonical(value)));
   const markMissing=value=>serial(async()=>{
     const url=canonical(value);

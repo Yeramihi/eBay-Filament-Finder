@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 const prefix='finder:cache:item:',ageKey='finder:cache:maxAge',day=86400000;
 const url='https://www.ebay.co.uk/itm/123456789012',us='https://www.ebay.com/itm/123456789012';
 const row={label:'Yellow PLA',amount:10,currency:'GBP',postage:0,total:10,inStock:true};
-function setup(initial={}){
+function setup(initial={},extractor){
   const data=structuredClone(initial),listeners=[],removed=[];
   let now=Date.UTC(2026,11,16);
   const clock=class extends Date{static now(){return now;}};
@@ -13,7 +13,7 @@ function setup(initial={}){
     async set(patch){const changes={};for(const [key,value] of Object.entries(patch)){changes[key]={oldValue:data[key],newValue:value};data[key]=value;}for(const callback of listeners)callback(changes,'local');},
     async remove(keys){const changes={};for(const key of Array.isArray(keys)?keys:[keys]){if(!(key in data))continue;changes[key]={oldValue:data[key]};delete data[key];removed.push(key);}for(const callback of listeners)callback(changes,'local');}
   };
-  const context={URL,Date:clock,console,chrome:{storage:{local:storage,session:{get:async()=>({}),set:async()=>{},remove:async()=>{}},onChanged:{addListener:fn=>listeners.push(fn)}}}};
+  const context={EbayShareAttributes:extractor,URL,Date:clock,console,chrome:{storage:{local:storage,session:{get:async()=>({}),set:async()=>{},remove:async()=>{}},onChanged:{addListener:fn=>listeners.push(fn)}}}};
   vm.runInNewContext(fs.readFileSync(`${__dirname}/../js/listing-cache.js`,'utf8'),context);
   return {api:context.EbayListingCache,data,removed,advance:days=>now+=days*day,setAge:value=>storage.set({[ageKey]:value})};
 }
@@ -53,4 +53,20 @@ test('all read paths drop entries at the current deadline, ignoring any legacy s
 test('increasing lifetime does not resurrect data already removed under the shorter setting',async()=>{
   const h=setup({[ageKey]:'week'});await h.api.put(url,[row]);h.advance(8);assert.equal(await h.api.get(url),null);
   await h.setAge('month');assert.equal(await h.api.get(url),null);
+});
+
+test('cache reads and writes return while model enrichment is pending',async()=>{
+  let complete;
+  const model={enrich:rows=>new Promise(resolve=>{complete=()=>{rows[0].productAttributesVersion=1;rows[0].spoolWeightKg=.5;resolve(rows);};})};
+  const h=setup({},model);
+  const written=await h.api.put(url,[row]);
+  const read=await h.api.get(url);
+  assert.equal(read.rows[0].amount,10);
+  assert.equal(read.rows[0].spoolWeightKg,undefined);
+  const original=written.fetchedAt;
+  complete();
+  await new Promise(resolve=>setImmediate(resolve));
+  const updated=await h.api.get(url);
+  assert.equal(updated.rows[0].spoolWeightKg,.5);
+  assert.equal(updated.rows[0].fetchedAt,original);
 });

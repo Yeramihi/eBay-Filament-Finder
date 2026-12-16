@@ -264,7 +264,7 @@ globalThis.EbayCards = (() => {
     if(!average){updateSort(item,sortKey);return;}
     const field=document.createElement('span');field.className='field average-price';field.dataset.sortField='average';field.classList.toggle('sort-active',sortKey==='average');
     const money=amount=>format({amount,currency:average.currency,approximate:average.approximate});
-    const priceText = `${Number.isFinite(average.pricePerKg)?money(average.pricePerKg)+'/kg':'Weight unavailable'}${average.offer ? ` (${average.offer.quantity}-item offer)` : ''}${average.shippingUnknown||average.offer?.shippingUnknown ? ' ⚠' : ''}`;
+    const priceText = `${Number.isFinite(average.pricePerKg)?money(average.pricePerKg)+'/kg':money(average.amount)+'/item (weight pending)'}${average.offer ? ` (${average.offer.quantity}-item offer)` : ''}${average.shippingUnknown||average.offer?.shippingUnknown ? ' ⚠' : ''}`;
     field.dataset.summaryText=`Mixed bulk price/kg: ${priceText} ⚗`;
     field.append(document.createTextNode(`Mixed bulk price/kg: ${priceText} `));
 
