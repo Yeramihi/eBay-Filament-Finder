@@ -97,8 +97,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     return true;
   }
   if(message?.type==='finder-enrich-visible'&&sender.id===chrome.runtime.id) {
-    const requests=Array.isArray(message.rows)?message.rows.slice(0,24):[];
-    EbayListingCache.enrichVisible(requests).then(respond,()=>respond({queued:false}));
+    const requests=Array.isArray(message.rows)?message.rows.slice(0,10):[];
+    EbayListingCache.enrichVisible(requests,sender.tab?.id).then(respond,()=>respond({queued:false}));
     return true;
   }
   if (message?.type === 'finder-cache-read' && sender.id === chrome.runtime.id) {
@@ -193,18 +193,22 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 // Start warming as soon as navigation begins; completion also covers restored tabs.
 function warmShareModel() {
   // startSession checks availability and shares any session creation already in progress.
-  EbayShareAttributes.startSession().catch(error=>console.warn('Local share model warm-up failed:',error?.name||'Error'));
+  EbayShareAttributes.startScanSession().catch(error=>console.warn('Local share model warm-up failed:',error?.name||'Error'));
 }
 function isFinderPage(url) {
   return /^https:\/\/(?:[^/]+\.)?ebay\.(?:co\.uk|com)\/(?:itm|sch)\//i.test(url||'');
 }
 chrome.tabs.onUpdated.addListener((id,change,tab) => {
   EbayVisibleScanner.updated(id,change).catch(console.error);
-  if((change.status==='loading'||change.status==='complete'||change.url)&&isFinderPage(change.url||tab?.url))warmShareModel();
+  const url=change.url||tab?.url||'';
+  if(/^https:\/\/(?:[^/]+\.)?ebay\.(?:co\.uk|com)\//i.test(url)) {
+    if(change.status==='loading'||change.status==='complete'||change.url)warmShareModel();
+    if(change.status==='complete'&&!isFinderPage(url))EbayListingCache.enrichMissing(new URL(url).origin).catch(console.error);
+  }
 });
 chrome.runtime.onStartup.addListener(warmShareModel);
 chrome.runtime.onInstalled.addListener(warmShareModel);
-chrome.tabs.onRemoved.addListener(id => { EbayVisibleScanner.removed(id).catch(console.error); });
+chrome.tabs.onRemoved.addListener(id => { EbayListingCache.releaseSearchSession(id); EbayVisibleScanner.removed(id).catch(console.error); });
 
 // Release notes are bundled with the extension and can be revisited from its icon.
 const SETTINGS_MENU = 'finder-settings';

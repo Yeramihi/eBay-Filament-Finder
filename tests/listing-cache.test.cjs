@@ -65,7 +65,6 @@ test('cache reads and writes return while model enrichment is pending',async()=>
   assert.equal(read.rows[0].amount,10);
   assert.equal(read.rows[0].spoolWeightKg,undefined);
   const original=written.fetchedAt;
-  await h.api.enrichVisible([{url,label:row.label}]);
   await complete();
   await new Promise(resolve=>setImmediate(resolve));
   const updated=await h.api.get(url);
@@ -102,4 +101,32 @@ test('every listing visit forces all variants through enrichment once, irrespect
   assert.equal(calls.length,2);
   assert.equal(calls[0].options.current(),false);
   assert.equal(calls[1].options.current(),true);
+});
+test('a new listing visit replaces old extracted attributes before fresh processing completes',async()=>{
+  const h=setup();
+  const original={...row,title:'SUNLU PETG',id:'1',productAttributesVersion:3,productAttributes:{spoolWeight:'1kg',packQuantity:10},spoolWeightKg:1,packWeightKg:10};
+  await h.api.put(url,[original]);
+  await h.api.refreshFromPage(url,[{...original,amount:99}],null,Date.UTC(2026,11,16)+1000);
+  const fresh=(await h.api.get(url)).rows[0];
+  assert.equal(fresh.amount,99);
+  assert.equal(fresh.productAttributesVersion,undefined);
+  assert.equal(fresh.packWeightKg,undefined);
+});
+test('filtered processing preserves cross-listing display order and reuses its dedicated session',async()=>{
+  const batches=[];let created=0;
+  const session={destroy:()=>{}};
+  const model={newSession:async()=>{created++;return session;},enrich:async(rows,onRow,options={})=>{
+    if(!options.session)return;
+    batches.push(rows.map(row=>row.id));
+    assert.equal(options.session,session);
+    for(const row of rows){row.productAttributesVersion=3;row.productAttributes={packQuantity:10};row.spoolWeightKg=1;row.packWeightKg=10;await onRow(row);}
+  }};
+  const h=setup({},model);
+  await h.api.put(url,[{...row,id:'1',title:'A'}]);
+  await h.api.put(us,[{...row,id:'2',title:'B'},{...row,id:'3',title:'C'}]);
+  await h.api.enrichVisible([{url:us,id:'2',label:row.label},{url,id:'1',label:row.label}],77);
+  await h.api.enrichVisible([{url:us,id:'3',label:row.label}],77);
+  assert.deepEqual(batches,[['2','1'],['3']]);
+  assert.equal(created,1);
+  assert.equal((await h.api.get(url)).rows[0].packWeightKg,10);
 });

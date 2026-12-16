@@ -45,3 +45,47 @@ test('total pack mass is not accepted as a single spool; explicit packaging over
   assert.equal(explicit.spoolWeight,'1kg');
   assert.equal(explicit.packQuantity,10);
 });
+test('isolated listing processing caps concurrency at 200, one record per session',async()=>{
+  let created=0,destroyed=0,active=0,peak=0;
+  const context={LanguageModel:{availability:async()=>'available',create:async()=>{
+    created++;
+    return {destroy:()=>{destroyed++;},prompt:async input=>{
+      const payload=JSON.parse(input.slice(input.indexOf('{"listingTitle"')));
+      assert.equal(payload.variants.length,1);
+      active++;peak=Math.max(peak,active);
+      await new Promise(resolve=>setImmediate(resolve));active--;
+      return JSON.stringify({variants:[{id:'0',brand:'SUNLU',filamentType:'PETG',colour:'Yellow',spoolWeight:'1kg',packQuantity:10}]});
+    }};
+  }}};
+  vm.runInNewContext(fs.readFileSync(__dirname+'/../js/share-attributes.js','utf8'),context);
+  const rows=Array.from({length:205},()=>({title:'SUNLU PETG Yellow 1kg',label:'Yellow'}));
+  await context.EbayShareAttributes.enrich(rows,async()=>{},{isolated:true,force:true,batchSize:1,concurrency:200});
+  assert.equal(created,205);assert.equal(destroyed,205);assert.equal(peak,200);
+});
+test('cache catch-up caps concurrency at ten and carries each record listing data',async()=>{
+  let active=0,peak=0,calls=0;
+  const context={LanguageModel:{availability:async()=>'available',create:async()=>({
+    destroy:()=>{},prompt:async input=>{
+      const payload=JSON.parse(input.slice(input.indexOf('{"listingTitle"')));
+      assert(payload.variants.length<=10);
+      assert(payload.variants.every(v=>v.listingTitle&&v.description));
+      active++;peak=Math.max(peak,active);calls++;
+      await new Promise(resolve=>setImmediate(resolve));active--;
+      return JSON.stringify({variants:payload.variants.map(v=>({id:v.id,brand:null,filamentType:null,colour:null,spoolWeight:null,packQuantity:null}))});
+    }
+  })}};
+  vm.runInNewContext(fs.readFileSync(__dirname+'/../js/share-attributes.js','utf8'),context);
+  const rows=Array.from({length:105},(_,i)=>({title:'Listing '+i,label:'Variant '+i}));
+  await context.EbayShareAttributes.enrich(rows,async()=>{},{isolated:true,concurrency:10});
+  assert.equal(calls,11);assert.equal(peak,10);
+});
+test('scan warm-up reuses the original named scan session',async()=>{
+  let creates=0;
+  const context={LanguageModel:{availability:async()=>'available',create:async()=>{creates++;return {prompt:async()=>'{}'};}}};
+  vm.runInNewContext(fs.readFileSync(__dirname+'/../js/share-attributes.js','utf8'),context);
+  const api=context.EbayShareAttributes;
+  const original=await api.startScanSession();
+  assert.equal(await api.startSession(),original);
+  await api.extract('SUNLU','PETG');
+  assert.equal(creates,1);
+});

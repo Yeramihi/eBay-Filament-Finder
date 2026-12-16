@@ -203,6 +203,10 @@
       EbayCards.updateSort(entry,context.sortKey);
     });
   let renderGeneration = 0, disposed=false;
+  let llmBatchRunning=false;
+  const llmAttempted=new Set();
+  const llmKey=row=>JSON.stringify([row.url,row.id,row.label,row.fetchedAt]);
+  EbayDock.onToggle(()=>render());
   let cacheRevision=0, cacheSyncTimer, cacheSyncBusy=false, cacheSyncAgain=false;
   async function render() {
     if(disposed||!EbayRuntime.active()) return;
@@ -287,8 +291,15 @@
     const hiddenSection=root.querySelector('.finder-hidden'),stockSection=root.querySelector('.finder-out-of-stock');
     hiddenSection.hidden=!hiddenEntries.length;hiddenSection.querySelector('summary').textContent=`Hidden (${hiddenEntries.length} listings)`;
     stockSection.hidden=!outOfStock.length;stockSection.querySelector('summary').textContent=`Out of stock variants (${outOfStock.length})`;
-    const pendingWeights=visible.filter(row=>row.productAttributesVersion!==3).slice(0,24);
-    if(pendingWeights.length)EbayRuntime.sendMessage({type:'finder-enrich-visible',rows:pendingWeights.map(({url,id,label})=>({url,id,label}))}).catch(EbayRuntime.report);
+    if(!EbayDock.isCollapsed()&&!llmBatchRunning) {
+      const pendingWeights=visible.filter(row=>row.productAttributesVersion!==3&&!llmAttempted.has(llmKey(row))).slice(0,10);
+      if(pendingWeights.length) {
+        llmBatchRunning=true;
+        for(const row of pendingWeights)llmAttempted.add(llmKey(row));
+        EbayRuntime.sendMessage({type:'finder-enrich-visible',rows:pendingWeights.map(({url,id,label})=>({url,id,label}))})
+          .catch(EbayRuntime.report).finally(()=>{llmBatchRunning=false;render();});
+      }
+    }
     const context={averages,sortKey};
     virtualView.set(resultsSection.querySelector('.finder-entries'),entries,context,!entries.length&&showResults ? EbayCards.emptyState({scanning:running,outOfStock:outOfStock.length>0}) : null);
     virtualView.set(unrecognisedSection.querySelector('.finder-entries'),unrecognised,context);

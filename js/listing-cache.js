@@ -56,12 +56,13 @@ globalThis.EbayListingCache = (() => {
     if(expired.length) await chrome.storage.local.remove(expired);
     return items;
   }
-  async function write(value, rows, pageOpenedAt=Date.now()) {
+  async function write(value, rows, pageOpenedAt=Date.now(),preserveAttributes=true) {
     const url=canonical(value);
     const missing=(await chrome.storage.local.get(missingPrefix+url))[missingPrefix+url];
     if(missing?.at>pageOpenedAt) return {persisted:false,removed:true,rows:[],cacheError:'This listing no longer exists on eBay.'};
     const previous=(await chrome.storage.local.get(prefix+url))[prefix+url];
     const enrichedRows=rows.map(row=>{
+      if(!preserveAttributes){const {productAttributes,attributes,productAttributesVersion,spoolWeightKg,packWeightKg,...fresh}=row;return fresh;}
       const old=previous?.rows?.find(saved=>String(saved.id??'')===String(row.id??'')&&saved.label===row.label&&saved.title===row.title);
       if(row.productAttributesVersion===3||old?.productAttributesVersion!==3)return row;
       return {...row,productAttributes:old.productAttributes,productAttributesVersion:3,spoolWeightKg:old.spoolWeightKg,packWeightKg:old.packWeightKg};
@@ -103,7 +104,7 @@ globalThis.EbayListingCache = (() => {
     }
     // Comparison and replacement share the cache queue so a concurrent scan
     // cannot change the baseline between these two operations.
-    return {...await write(url,rows,pageOpenedAt),priceChanges};
+    return {...await write(url,rows,pageOpenedAt,previous?.pageOpenedAt===pageOpenedAt),priceChanges};
   }
   async function removeExpired() {
     const saved=await chrome.storage.local.get(null);
@@ -150,25 +151,61 @@ globalThis.EbayListingCache = (() => {
   const getMany=async values=>{const items=await serial(()=>readMany(values));return items;};
   const getAll=async origin=>{const items=await serial(()=>readAll(origin));return items;};
   const getIndex=origin=>serial(()=>readAll(origin,true));
-  const put=(value,rows)=>serial(()=>write(value,rows));
+  const put=async(value,rows)=>enrichLater(value,await serial(()=>write(value,rows)));
   const refreshFromPage=async(value,rows,baseline,pageOpenedAt)=>{
     const result=await serial(()=>refresh(value,rows,baseline,pageOpenedAt));
     if(result.persisted&&!result.superseded) {
       const url=canonical(value);
       if(pageExtractions.get(url)!==pageOpenedAt) {
         pageExtractions.set(url,pageOpenedAt);
-        enrichLater(url,result,{force:true,pageOpenedAt,current:()=>pageExtractions.get(url)===pageOpenedAt});
+        enrichLater(url,result,{force:true,isolated:true,concurrency:200,batchSize:1,pageOpenedAt,current:()=>pageExtractions.get(url)===pageOpenedAt});
       }
     }
     return result;
   };
-  async function enrichVisible(requests) {
+  async function processRecords(records,options={}) {
+    const selected=records.filter(row=>row.productAttributesVersion!==3);
+    let completed=0;
+    await EbayShareAttributes.enrich(selected,async enriched=>{
+        await serial(async()=>{
+          const key=prefix+canonical(enriched.url),saved=(await chrome.storage.local.get(key))[key];
+          if(!saved||saved.fetchedAt!==enriched.fetchedAt)return;
+          let changed=false;
+          saved.rows=saved.rows.map(row=>{
+            if(String(row.id??'')!==String(enriched.id??'')||row.label!==enriched.label||row.title!==enriched.title)return row;
+            changed=true;
+            return {...row,productAttributes:enriched.productAttributes,productAttributesVersion:3,spoolWeightKg:enriched.spoolWeightKg,packWeightKg:enriched.packWeightKg};
+          });
+          if(changed){await chrome.storage.local.set({[key]:saved});completed++;}
+        });
+      },{isolated:true,...options});
+    return {completed};
+  }
+  const searchSessions=new Map();
+  async function releaseSearchSession(id){const pending=searchSessions.get(id);searchSessions.delete(id);try{await (await pending)?.destroy?.();}catch{}}
+  async function enrichVisible(requests,scope='default') {
     const items=await serial(()=>readMany(requests.map(row=>row.url)));
-    for(const item of items) {
-      const selected=requests.filter(row=>canonical(row.url)===item.url);
-      if(item.rows)enrichLater(item.url,{rows:item.rows.filter(row=>selected.some(wanted=>String(row.id??'')===String(wanted.id??'')&&row.label===wanted.label))});
-    }
-    return {queued:true};
+    const records=requests.flatMap(wanted=>{
+      const item=items.find(item=>item.url===canonical(wanted.url));
+      const row=item?.rows?.find(row=>String(row.id??'')===String(wanted.id??'')&&row.label===wanted.label);
+      return row?[{...row,url:item.url}]:[];
+    });
+    if(!searchSessions.has(scope))searchSessions.set(scope,EbayShareAttributes.newSession());
+    const active=await searchSessions.get(scope);
+    if(!active){searchSessions.delete(scope);return {completed:0};}
+    const result=await processRecords(records.slice(0,10),{session:active});
+    if(!result.completed)await releaseSearchSession(scope);
+    return result;
+  }
+  let catchUp;
+  function enrichMissing(origin) {
+    if(catchUp)return catchUp;
+    catchUp=(async()=>{
+      const items=await serial(async()=>{const groups=await Promise.all(['https://www.ebay.co.uk','https://www.ebay.com'].map(value=>readAll(value)));return groups.flat();});
+      const rows=items.flatMap(item=>(item.rows||[]).map(row=>({...row,url:item.url})));
+      return processRecords(rows,{concurrency:10});
+    })().finally(()=>{catchUp=null;});
+    return catchUp;
   }
   const remove=value=>serial(()=>chrome.storage.local.remove(prefix+canonical(value)));
   const markMissing=value=>serial(async()=>{
@@ -199,5 +236,5 @@ globalThis.EbayListingCache = (() => {
     if(area==='local'&&changes[ageKey]) prune().catch(console.error);
   });
   prune().catch(console.error);
-  return {enrichVisible,get,getMany,getAll,getIndex,isMissing,forgetMissing,put,refreshFromPage,remove,markMissing,purge,canonical};
+  return {releaseSearchSession,enrichMissing,enrichVisible,get,getMany,getAll,getIndex,isMissing,forgetMissing,put,refreshFromPage,remove,markMissing,purge,canonical};
 })();
