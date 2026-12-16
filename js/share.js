@@ -19,13 +19,13 @@ globalThis.EbayShare = (() => {
   const attribution='🔍 Found with eBay Filament Finder – a free Chrome extension.';
   const disclaimer='Prices, availability and offer eligibility may change.';
   const finite=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0;
-  const fields=['brand','filamentType','colour','spoolWeight','packSize'];
+  const fields=['brand','spoolWeight','packSize'];
   function attributes(row, extracted={}) {
     const dedicated=row.productAttributes||row.attributes||{};
     const text=value=>typeof value==='string'&&value.trim()&&value.length<=100 ? clean(value) : null;
     const result={
-      brand:text(row.brand?.name||row.brand||dedicated.brand?.name||dedicated.brand),
-      filamentType:text(row.filamentType||row.material||dedicated.filamentType||dedicated.material),
+      brand:text(row.brand?.name||row.brand||dedicated.brand?.name||dedicated.brand||extracted.brand),
+      filamentType:text(row.filamentType||row.material)||(!row.singleItem&&clean(row.label))||text(dedicated.filamentType||dedicated.material),
       colour:text(row.colour||row.color||dedicated.colour||dedicated.color),
       spoolWeight:text(row.spoolWeight||dedicated.spoolWeight),
       packSize:row.packSize??dedicated.packQuantity??dedicated.packSize??extracted.packQuantity
@@ -285,7 +285,7 @@ globalThis.EbayShare = (() => {
     if(!row.outOfStock&&row.inStock!==false&&row.productAttributesVersion!==5&&typeof globalThis.EbayRuntime?.sendMessage==='function') {
       aiNote.textContent='Retrieving additional information…';
       aiNote.className='finder-share-note finder-share-retrieving';
-      const needed=fields.some(key=>deal.attributes[key]==null);
+      const needed=!deal.attributes.spoolWeight||!deal.attributes.brand;
       EbayRuntime.sendMessage({type:'finder-share-attributes',title:clean(row.title).slice(0,2000),variant:clean(row.label).slice(0,3000),needed}).then(response=>{
         if(closed)return;
         aiNote.className='finder-share-note';

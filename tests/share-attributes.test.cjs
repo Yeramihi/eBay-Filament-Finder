@@ -24,15 +24,19 @@ test('extraction checks availability without starting model creation or download
 });
 test('local extraction asks only for structured, evidenced attributes and destroys the session',async()=>{
  const h=setup({output});const result=await h.api.extract(title,variant);
- assert.deepEqual(JSON.parse(JSON.stringify(result.attributes)),{brand:'SUNLU',filamentType:'Silk PLA+',colour:'Silk Grey',spoolWeight:'1kg'});
+ assert.deepEqual(JSON.parse(JSON.stringify(result.attributes)),{brand:'SUNLU',spoolWeight:'1kg'});
  assert.deepEqual(JSON.parse(h.calls.prompt[0].input),{listingTitle:title,selectedVariant:variant});
  assert.equal(h.calls.prompt[0].options.responseConstraint.additionalProperties,false);assert.equal(h.calls.destroy,0,'the scan session remains reusable');
  await h.api.extract(title,variant);assert.equal(h.calls.available,2);assert.equal(h.calls.create,1,'reuse extraction only after checking availability again');
 });
-test('missing evidence, contradictory materials, invalid pack counts and extra price fields are ignored',()=>{
- const h=setup(),raw={...output,filamentType:'PETG',colour:'Invented Red',spoolWeight:'1000kg',packSize:4,price:1,evidence:{brand:'SUNLU',filamentType:'PETG',colour:'Silk Grey',spoolWeight:'1kg',packSize:'Buy 4 Pay 3'}};
- assert.deepEqual(JSON.parse(JSON.stringify(h.api.validate(raw,title,variant))),{brand:'SUNLU'});
- assert.equal(h.api.validate({packQuantity:2},title,'2x 1kg').packQuantity,2);
+test('only valid spool weights and multipack counts survive',()=>{
+ const {api}=setup();
+ assert.deepEqual({...api.validate({...output,packQuantity:1,totalWeight:'2kg'},title,variant)},{brand:'SUNLU',spoolWeight:'1kg'});
+ assert.deepEqual({...api.validate({brand:'SUNLU',spoolWeight:'500g',packQuantity:10},title,variant)},{brand:'SUNLU',spoolWeight:'500g',packQuantity:10});
+ assert.deepEqual({...api.validate({brand:'SUNLU'},title,variant)},{brand:'SUNLU'});
+ assert.deepEqual(Object.keys(api.schema.properties),['brand','spoolWeight','packQuantity']);
+ assert.deepEqual([...api.schema.required],['brand','spoolWeight']);
+ assert.equal(api.schema.properties.packQuantity.minimum,2);
 });
 test('failed creation, invalid JSON and inference errors return fallback state',async()=>{
  for(const options of [{fail:'create'},{fail:'prompt'},{output:'not JSON'}]){
@@ -53,5 +57,5 @@ test('concurrent extraction falls back rather than opening multiple model sessio
  const h=setup({output:()=>new Promise(resolve=>finish=resolve)});
  const first=h.api.extract(title,variant);await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal((await h.api.extract('Other title','PETG')).state,'busy');assert.equal(h.calls.create,1);
- finish(JSON.stringify(output));assert.equal((await first).attributes.colour,'Silk Grey');assert.equal(h.calls.destroy,0,'the reusable scan session stays open');
+ finish(JSON.stringify(output));assert.equal((await first).attributes.spoolWeight,'1kg');assert.equal(h.calls.destroy,0,'the reusable scan session stays open');
 });

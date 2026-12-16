@@ -34,16 +34,11 @@ test('superseded listing work stops before another batch is submitted',async()=>
   assert.equal(h.calls.length,1);
 });
 
-test('total pack mass is not accepted as a single spool; explicit packaging overrides it',()=>{
-  const {api}=setup();
-  const wrong={spoolWeight:'10KG',packQuantity:1};
-  const title='SUNLU 10KG PLA PETG ASA Filament';
-  const unknown=api.validate(wrong,title,'ASA - ASA Natural 10KG');
-  assert.equal(unknown.spoolWeight,undefined);
-  assert.equal(unknown.packQuantity,undefined);
-  const explicit=api.validate(wrong,title,'ASA - ASA Natural 10KG - 1KG*10');
-  assert.equal(explicit.spoolWeight,'1kg');
-  assert.equal(explicit.packQuantity,10);
+test('single spool and multipack weights use only the two Nano attributes',async()=>{
+  const h=setup(()=>({variants:[{id:'0',spoolWeight:'500g'},{id:'1',spoolWeight:'2kg',packQuantity:5},{id:'2',spoolWeight:null}]}));
+  const rows=['Black','Blue','Red'].map(label=>({title:'Filament',label}));
+  await h.api.enrich(rows);
+  assert.deepEqual(rows.map(row=>row.packWeightKg),[0.5,10,null]);
 });
 test('isolated listing processing caps concurrency at 200, one record per session',async()=>{
   let created=0,destroyed=0,active=0,peak=0;
@@ -138,13 +133,13 @@ test('configured listing limits are used and newly opened listings take priority
 });
 test('dev inspection uses its own session and never mutates the record',async()=>{
   let created=0,destroyed=0;
-  const context={LanguageModel:{availability:async()=>'available',create:async()=>{created++;return {destroy(){destroyed++;},prompt:async()=>'{"variants":[{"id":"0","brand":"SUNLU","filamentType":"PETG","colour":null,"spoolWeight":"1kg","totalWeight":"10 kg","packQuantity":10}]}'};}}};
+  const context={LanguageModel:{availability:async()=>'available',create:async()=>{created++;return {destroy(){destroyed++;},prompt:async()=>'{"variants":[{"id":"0","spoolWeight":"1kg","packQuantity":10}]}'};}}};
   vm.runInNewContext(fs.readFileSync(__dirname+'/../js/share-attributes.js','utf8'),context);
   const row={title:'SUNLU 1kg*10',label:'PETG',productAttributesVersion:4};
   const before=JSON.stringify(row);
   const result=await context.EbayShareAttributes.debugAnalyze(row);
   assert.equal(created,1);assert.equal(destroyed,1);
-  assert.equal(JSON.parse(result.raw).variants[0].brand,'SUNLU');assert.equal(JSON.parse(result.raw).variants[0].packQuantity,10);
+  assert.deepEqual(Object.keys(result.request.responseConstraint.properties.variants.items.properties),['id','brand','spoolWeight','packQuantity']);assert.equal(JSON.parse(result.raw).variants[0].packQuantity,10);
   assert.equal(JSON.stringify(row),before);
   assert.equal(JSON.parse(result.request.prompt).listingTitle,row.title);
 });

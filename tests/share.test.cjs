@@ -178,3 +178,7 @@ test('selected sort leads the post and only a code used for that price reaches t
   assert.match(mixed.title,/£9\.50 with code!$/);
   assert.match(mixed.prices[0],/across 3 matching variants \(buy 4 items of the same variant\)/);
 });
+
+test('selected variant supplies filament type without model extraction',()=>{
+  assert.equal(setup().attributes({...row,label:'High Speed Matte PETG'}).filamentType,'High Speed Matte PETG');
+});
