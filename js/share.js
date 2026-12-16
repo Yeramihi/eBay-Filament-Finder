@@ -71,8 +71,8 @@ globalThis.EbayShare = (() => {
       ? `Mixed bulk average: estimated ${money(average.amount)} per item across ${number(average.count)} matching variants${average.offer?` (buy ${number(average.offer.quantity)} items${average.offer.identical?' of the same variant':''})`:' (average of matching variant prices)'}.`
       : '';
     if(preferences.sortKey) {
-      if(hasSingle)prices[0]=`Estimated ${money(singleAmount)}${row.isAuction?' current bid':' · individual purchase'}`;
-      if(hasBulk)prices[prices.length-1]=`Bulk price: estimated ${money(bulk.amount)} per ${noun} (buy ${number(bulk.offer.spools)}, ${money(bulk.orderTotal)} total)`;
+      if(hasSingle)prices[0]=`${money(singleAmount)}${row.isAuction?' current bid':''}`;
+      if(hasBulk)prices[prices.length-1]=`Bulk price: ${money(bulk.amount)} per ${noun} (when ${number(bulk.offer.spools)} bought, total price ${money(bulk.orderTotal)})`;
       if(mixed)prices.push(mixed);
       const selected=sortKey==='average'?mixed:sortKey==='spool'?(hasBulk&&prices[hasSingle?1:0]):(hasSingle&&prices[0]);
       if(selected)prices.splice(0,prices.length,selected,...prices.filter(price=>price!==selected));
@@ -186,7 +186,7 @@ globalThis.EbayShare = (() => {
     const title = document.createElement('h2');title.textContent='Share this deal';
     const exit = document.createElement('button');exit.type='button';exit.textContent='Close';
     heading.append(title,exit);
-    const intro = document.createElement('p');intro.className='finder-share-note';intro.textContent='Edit your message, then choose where to share. You review and post or send on that platform.';
+    const intro = document.createElement('p');intro.className='finder-share-note';intro.textContent='Choose where to share. Review and post on that platform.';
     const pricePreview=document.createElement('div');
     const primary=document.createElement('strong');
     const secondary=document.createElement('small');
@@ -199,14 +199,12 @@ globalThis.EbayShare = (() => {
       checkout.textContent=deal.reminder||'';
     }
     updatePricing();
-    const label = document.createElement('label');label.textContent='Your message';
-    const draft = document.createElement('textarea');draft.value=deal.text;draft.maxLength=4000;draft.setAttribute('aria-label','Your message');
-    label.append(draft);
+    const preview=document.createElement('div');preview.className='finder-share-preview';preview.textContent=deal.text;
     const url = document.createElement('span');url.className='finder-share-url';url.textContent=deal.url;url.setAttribute('aria-label','Listing and variant link');
     const actions = document.createElement('div');actions.className='finder-share-actions';
     const status = document.createElement('p');status.className='finder-share-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
     const socials = document.createElement('div');socials.className='finder-share-destinations';
-    const note = document.createElement('p');note.className='finder-share-note';note.textContent='WhatsApp and Telegram include your message directly. The other buttons copy your full message and link before opening the platform, ready to paste. Reddit also receives the text for its composer.';
+    const note = document.createElement('p');note.className='finder-share-note';note.textContent='Your full post is copied when you choose a sharing option. Review it on the platform before posting.';
     let closed = false,edited=false,shared=false;
     const aiNote=document.createElement('p');aiNote.className='finder-share-note';aiNote.setAttribute('role','status');aiNote.setAttribute('aria-live','polite');
     const enableAI=document.createElement('button');enableAI.type='button';enableAI.textContent='Set up local product details';enableAI.hidden=true;
@@ -225,28 +223,28 @@ globalThis.EbayShare = (() => {
         return true;
       } catch {
         if (closed) return false;
-        draft.focus();draft.select();
-        status.textContent='Could not access the clipboard. Select and copy the message or link manually.';
+        status.textContent='Could not access the clipboard. Try the copy button again.';
         return false;
       }
     }
-    for (const [name,value] of [['Copy message + link',()=>completeText(draft.value,deal.url)],['Copy link',()=>deal.url]]) {
+    for (const [name,value] of [['Copy message + link',()=>deal.text],['Copy link',()=>deal.url]]) {
       const control = document.createElement('button');control.type='button';control.textContent=name;
       control.addEventListener('click',()=>{shared=true;copy(value());});actions.append(control);
     }
     function update() {
+      preview.textContent=deal.text;
       socials.replaceChildren();
-      for (const destination of destinations(deal,draft.value)) {
+      for (const destination of destinations(deal,deal.text)) {
         if (destination.copyFirst) {
           const control=document.createElement('button');control.type='button';control.textContent=`${destination.name} · copy + open`;control.title=destination.note;
           control.addEventListener('click',async()=>{
             shared=true;control.disabled=true;
-            const copied=await copy(completeText(draft.value,deal.url));
+            const copied=await copy(deal.text);
             control.disabled=false;
             if(closed) return;
             note.textContent=destination.note;
             // Clipboard permission may take longer than Chrome's popup gesture
-            // window. Keep a normal link available instead of losing the draft.
+            // window. Keep a normal link available if the popup closes before copying finishes.
             if(copied && navigator.userActivation?.isActive !== false) window.open(destination.url,'_blank','noopener,noreferrer');
             status.textContent=copied ? `Message and link copied. Paste them on ${destination.name}. If no tab opened, ` : 'Clipboard unavailable. Copy the message and link manually, then ';
             const retry=document.createElement('a');retry.textContent=`Open ${destination.name}`;retry.href=destination.url;retry.target='_blank';retry.rel='noopener noreferrer';
@@ -261,8 +259,8 @@ globalThis.EbayShare = (() => {
         }
       }
     }
-    draft.addEventListener('input',()=>{edited=true;update();});update();
-    popup.append(style,heading,intro,pricePreview,label,url,actions,socials,note,status,aiNote,enableAI,applyAI);
+    update();
+    popup.append(style,heading,intro,pricePreview,preview,url,actions,socials,note,status,aiNote,enableAI,applyAI);
     root.append(popup);popup.showPopover();button.setAttribute('aria-expanded','true');
     function position() {
       const rect=button.getBoundingClientRect(),bounds=popup.getBoundingClientRect();
@@ -299,7 +297,7 @@ globalThis.EbayShare = (() => {
         } else if(response?.state==='available'&&response.attributes&&Object.keys(response.attributes).length) {
           const improved=prepare(row,format,fallback,response.attributes,pricing);
           aiNote.textContent='Product details extracted on this device. Review them before sharing.';
-          const apply=()=>{deal=improved;draft.value=improved.text;updatePricing();update();applyAI.hidden=true;position();};
+          const apply=()=>{deal=improved;updatePricing();update();applyAI.hidden=true;position();};
           if(!edited&&!shared)apply();
           else {applyAI.hidden=false;applyAI.addEventListener('click',apply);}
         } else {
@@ -317,7 +315,7 @@ globalThis.EbayShare = (() => {
   }
   function close() {active?.dismiss();}
   function button(row, format, fallback, getPricing) {
-    // Build the draft only on click, not for every rendered variant.
+    // Build the post only when the user opens sharing.
     if (!dealUrl(row,fallback) || row.hiddenPreview) return null;
     const control=document.createElement('button');control.type='button';control.className='finder-share-button';control.textContent='Share deal';
     control.setAttribute('aria-label',`Share deal: ${clean(row.label || row.title || 'listing')}`);
