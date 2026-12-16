@@ -268,10 +268,14 @@
       const entry=changes[key]?.newValue;
       if(!entry?.rows)return;
       rememberAttributes(entry.rows);
-      for(const row of rows) {
+      rows=rows.map(row=>{
         const updated=entry.rows.find(r=>String(r.id??'')===String(row.id??'')&&r.label===row.label);
-        if(updated)Object.assign(row,{productAttributes:updated.productAttributes,productAttributesVersion:updated.productAttributesVersion,spoolWeightKg:updated.spoolWeightKg,packWeightKg:updated.packWeightKg});
-      }
+        if(!updated)return row;
+        const attributes={productAttributes:updated.productAttributes,productAttributesVersion:updated.productAttributesVersion,spoolWeightKg:updated.spoolWeightKg,packWeightKg:updated.packWeightKg};
+        if(Object.entries(attributes).every(([key,value])=>JSON.stringify(row[key])===JSON.stringify(value)))return row;
+        // Row-keyed price and DOM caches must see a new identity after enrichment.
+        return {...row,...attributes};
+      });
       render();
     });
     function updateFilter() {
