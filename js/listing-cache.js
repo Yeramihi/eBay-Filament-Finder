@@ -119,20 +119,20 @@ globalThis.EbayListingCache = (() => {
   });
   const enriching=new Set();
   function enrichLater(value,result) {
-    if(!result?.rows?.some(row=>row.productAttributesVersion!==1)||!globalThis.EbayShareAttributes?.enrich)return result;
+    if(!result?.rows?.some(row=>row.productAttributesVersion!==2)||!globalThis.EbayShareAttributes?.enrich)return result;
     const url=canonical(value);
     if(enriching.has(url))return result;
     enriching.add(url);
     const rows=result.rows.map(row=>({...row})),fetchedAt=rows[0]?.fetchedAt;
     EbayShareAttributes.enrich(rows,async enriched=>serial(async()=>{
       const key=prefix+url,saved=(await chrome.storage.local.get(key))[key];
-      if(rows.every(row=>row.productAttributesVersion===1))enriching.delete(url);
+      if(rows.every(row=>row.productAttributesVersion===2))enriching.delete(url);
       if(!saved||saved.fetchedAt!==fetchedAt)return;
       let changed=false;
       saved.rows=saved.rows.map(row=>{
-        if(String(row.id??'')!==String(enriched.id??'')||row.label!==enriched.label||row.productAttributesVersion===1)return row;
+        if(String(row.id??'')!==String(enriched.id??'')||row.label!==enriched.label||row.productAttributesVersion===2)return row;
         changed=true;
-        return {...row,productAttributes:enriched.productAttributes,productAttributesVersion:1,spoolWeightKg:enriched.spoolWeightKg};
+        return {...row,productAttributes:enriched.productAttributes,productAttributesVersion:2,spoolWeightKg:enriched.spoolWeightKg,packWeightKg:enriched.packWeightKg};
       });
       if(changed)await chrome.storage.local.set({[key]:saved});
     })).catch(console.error).finally(()=>enriching.delete(url));

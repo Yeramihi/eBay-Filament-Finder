@@ -287,7 +287,7 @@
     const hiddenSection=root.querySelector('.finder-hidden'),stockSection=root.querySelector('.finder-out-of-stock');
     hiddenSection.hidden=!hiddenEntries.length;hiddenSection.querySelector('summary').textContent=`Hidden (${hiddenEntries.length} listings)`;
     stockSection.hidden=!outOfStock.length;stockSection.querySelector('summary').textContent=`Out of stock variants (${outOfStock.length})`;
-    const pendingWeights=visible.filter(row=>row.productAttributesVersion!==1).slice(0,24);
+    const pendingWeights=visible.filter(row=>row.productAttributesVersion!==2).slice(0,24);
     if(pendingWeights.length)EbayRuntime.sendMessage({type:'finder-enrich-visible',rows:pendingWeights.map(({url,id,label})=>({url,id,label}))}).catch(EbayRuntime.report);
     const context={averages,sortKey};
     virtualView.set(resultsSection.querySelector('.finder-entries'),entries,context,!entries.length&&showResults ? EbayCards.emptyState({scanning:running,outOfStock:outOfStock.length>0}) : null);
@@ -391,16 +391,16 @@
         const entry=updates.get(key);
         if(!entry||Number.isFinite(row.fetchedAt)&&entry.fetchedAt<row.fetchedAt)return row;
         const updated=entry.rows.find(r=>String(r.id??'')===String(row.id??'')&&r.label===row.label);
-        if(!updated||updated.productAttributesVersion!==1||
-          (row.productAttributesVersion===1&&row.spoolWeightKg===updated.spoolWeightKg&&JSON.stringify(row.productAttributes)===JSON.stringify(updated.productAttributes)))return row;
+        if(!updated||updated.productAttributesVersion!==2||
+          (row.productAttributesVersion===2&&row.packWeightKg===updated.packWeightKg&&row.spoolWeightKg===updated.spoolWeightKg&&JSON.stringify(row.productAttributes)===JSON.stringify(updated.productAttributes)))return row;
         enriched=true;
         // Replace the row identity so the virtual view rebuilds its price fields.
-        return {...row,productAttributes:updated.productAttributes,productAttributesVersion:1,spoolWeightKg:updated.spoolWeightKg};
+        return {...row,productAttributes:updated.productAttributes,productAttributesVersion:2,spoolWeightKg:updated.spoolWeightKg,packWeightKg:updated.packWeightKg};
       });
       if(enriched) {
         cacheRevision++;
         render();
-        if([...updates.values()].every(entry=>entry.rows.some(row=>row.productAttributesVersion===1)))return;
+        if([...updates.values()].every(entry=>entry.rows.some(row=>row.productAttributesVersion===2)))return;
       }
     }
 

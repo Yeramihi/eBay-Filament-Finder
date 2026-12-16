@@ -57,7 +57,7 @@ test('increasing lifetime does not resurrect data already removed under the shor
 
 test('cache reads and writes return while model enrichment is pending',async()=>{
   let complete;
-  const model={enrich:(rows,onRow)=>new Promise(resolve=>{complete=async()=>{rows[0].productAttributesVersion=1;rows[0].spoolWeightKg=.5;await onRow(rows[0]);resolve(rows);};})};
+  const model={enrich:(rows,onRow)=>new Promise(resolve=>{complete=async()=>{rows[0].productAttributesVersion=2;rows[0].spoolWeightKg=.5;await onRow(rows[0]);resolve(rows);};})};
   const h=setup({},model);
   const written=await h.api.put(url,[row]);
   const read=await h.api.get(url);

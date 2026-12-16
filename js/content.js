@@ -228,7 +228,7 @@
       if (generation !== renderGeneration) return;
       const visible = rows.filter(row => EbayVariants.matches(row.label, filters));
 
-      const pending=visible.filter(row=>row.productAttributesVersion!==1).slice(0,24);
+      const pending=visible.filter(row=>row.productAttributesVersion!==2).slice(0,24);
       if(pending.length)EbayRuntime.sendMessage({type:'finder-enrich-visible',rows:pending.map(({id,label})=>({url:location.href,id,label}))}).catch(EbayRuntime.report);
       const average = EbayVariants.matchingAverage(visible);
       visible.sort((a, b) => {
@@ -271,7 +271,7 @@
       if(!entry?.rows)return;
       for(const row of rows) {
         const updated=entry.rows.find(r=>String(r.id??'')===String(row.id??'')&&r.label===row.label);
-        if(updated)Object.assign(row,{productAttributes:updated.productAttributes,productAttributesVersion:updated.productAttributesVersion,spoolWeightKg:updated.spoolWeightKg});
+        if(updated)Object.assign(row,{productAttributes:updated.productAttributes,productAttributesVersion:updated.productAttributesVersion,spoolWeightKg:updated.spoolWeightKg,packWeightKg:updated.packWeightKg});
       }
       render();
     });

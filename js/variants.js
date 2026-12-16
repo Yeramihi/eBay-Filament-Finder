@@ -259,11 +259,11 @@ globalThis.EbayVariants = (() => {
       saving,coupon,shippingUnknown:!hasPostage};
   }
   function perKg(row,amount) {
-    return Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0&&Number.isFinite(amount) ? amount/row.spoolWeightKg : amount;
+    return Number.isFinite(row.packWeightKg)&&row.packWeightKg>0&&Number.isFinite(amount) ? amount/row.packWeightKg : amount;
   }
   function displayPerKg(row,format,bulk=false) {
     const estimate=bulk?spoolEstimate(row):totalEstimate(row),amount=perKg(row,estimate.amount);
-    return !Number.isFinite(amount)?'Price unavailable':format({...row,amount,approximate:row.approximate||row.totalApproximate})+(Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0?'/kg':'/item (weight pending)')+(estimate.shippingUnknown?' ⚠':'');
+    return !Number.isFinite(amount)?'Price unavailable':format({...row,amount,approximate:row.approximate||row.totalApproximate})+(Number.isFinite(row.packWeightKg)&&row.packWeightKg>0?'/kg':'/item (weight pending)')+(estimate.shippingUnknown?' ⚠':'');
   }
   function displayTotal(row, format) {
     const estimate = totalEstimate(row);
@@ -576,8 +576,8 @@ globalThis.EbayVariants = (() => {
       (priced.length * offer.spools)) / 100 : null;
     const discountedAverage=Math.round(estimates.reduce((sum,{estimate})=>sum+Math.round(estimate.amount*100),0)/estimates.length)/100;
     const coupons=[...new Map(estimates.filter(({estimate})=>estimate.coupon).map(({estimate})=>[JSON.stringify(estimate.coupon),estimate.coupon])).values()];
-    const weightsKnown=available.every(row=>Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0);
-    const pricePerKg=weightsKnown?estimates.reduce((sum,{estimate})=>sum+estimate.amount,0)/available.reduce((sum,row)=>sum+row.spoolWeightKg,0):null;
+    const weightsKnown=available.every(row=>Number.isFinite(row.packWeightKg)&&row.packWeightKg>0);
+    const pricePerKg=weightsKnown?estimates.reduce((sum,{estimate})=>sum+estimate.amount,0)/available.reduce((sum,row)=>sum+row.packWeightKg,0):null;
     return {pricePerKg,amount:offerAverage ?? discountedAverage,baseAmount:amount,coupons,shippingUnknown:estimates.some(({estimate})=>estimate.shippingUnknown),perVariant:!compatible,currency:available[0].currency,count:available.length,
       approximate:available.some(row => row.approximate||row.totalApproximate||row.postageApproximate),
       offer:compatible ? {quantity:offer.spools,identical:offer.identical,

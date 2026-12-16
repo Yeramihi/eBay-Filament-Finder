@@ -28,7 +28,7 @@ globalThis.EbayShare = (() => {
       filamentType:text(row.filamentType||row.material||dedicated.filamentType||dedicated.material),
       colour:text(row.colour||row.color||dedicated.colour||dedicated.color),
       spoolWeight:text(row.spoolWeight||dedicated.spoolWeight),
-      packSize:row.packSize??dedicated.packSize
+      packSize:row.packSize??dedicated.packQuantity??dedicated.packSize??extracted.packQuantity
     };
     for(const key of fields)if(result[key]==null)result[key]=extracted?.[key];
     for(const key of fields)if(key!=='packSize')result[key]=text(result[key]);
