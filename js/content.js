@@ -325,10 +325,10 @@
   const savedAttributes=new Map();
   const attributeKey=row=>JSON.stringify([String(row.id??''),row.label,row.title]);
   function rememberAttributes(rows) {
-    for(const row of rows||[])if(row.productAttributesVersion===2)savedAttributes.set(attributeKey(row),{productAttributes:row.productAttributes,productAttributesVersion:2,spoolWeightKg:row.spoolWeightKg,packWeightKg:row.packWeightKg});
+    for(const row of rows||[])if(row.productAttributesVersion===3)savedAttributes.set(attributeKey(row),{productAttributes:row.productAttributes,productAttributesVersion:3,spoolWeightKg:row.spoolWeightKg,packWeightKg:row.packWeightKg});
   }
   rememberAttributes(comparisonBaseline?.rows);
-  const readListing = () => EbayListingData().map(row=>({...row,...savedAttributes.get(attributeKey(row))}));
+  const readListing = () => {const listingDescription=EbayVariants.listingFilamentInfo(document).description||'';return EbayListingData().map(row=>({...row,listingDescription,...savedAttributes.get(attributeKey(row))}));};
   let updateRows, scheduled, savedSignature, cacheCandidate, cacheSaveTimer, cacheSaving=false;
   let updateCacheNotice=()=>{}, updatePriceNotice=()=>{};
   let openedVariantId=new URL(listingUrl).searchParams.get('var');

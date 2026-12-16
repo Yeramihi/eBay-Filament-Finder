@@ -33,3 +33,15 @@ test('superseded listing work stops before another batch is submitted',async()=>
   await h.api.enrich(rows,()=>{current=false;},{current:()=>current});
   assert.equal(h.calls.length,1);
 });
+
+test('total pack mass is not accepted as a single spool; explicit packaging overrides it',()=>{
+  const {api}=setup();
+  const wrong={spoolWeight:'10KG',packQuantity:1};
+  const title='SUNLU 10KG PLA PETG ASA Filament';
+  const unknown=api.validate(wrong,title,'ASA - ASA Natural 10KG');
+  assert.equal(unknown.spoolWeight,undefined);
+  assert.equal(unknown.packQuantity,undefined);
+  const explicit=api.validate(wrong,title,'ASA - ASA Natural 10KG','Pack contains 1KG*10');
+  assert.equal(explicit.spoolWeight,'1kg');
+  assert.equal(explicit.packQuantity,10);
+});

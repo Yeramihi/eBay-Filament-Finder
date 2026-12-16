@@ -63,8 +63,8 @@ globalThis.EbayListingCache = (() => {
     const previous=(await chrome.storage.local.get(prefix+url))[prefix+url];
     const enrichedRows=rows.map(row=>{
       const old=previous?.rows?.find(saved=>String(saved.id??'')===String(row.id??'')&&saved.label===row.label&&saved.title===row.title);
-      if(row.productAttributesVersion===2||old?.productAttributesVersion!==2)return row;
-      return {...row,productAttributes:old.productAttributes,productAttributesVersion:2,spoolWeightKg:old.spoolWeightKg,packWeightKg:old.packWeightKg};
+      if(row.productAttributesVersion===3||old?.productAttributesVersion!==3)return row;
+      return {...row,productAttributes:old.productAttributes,productAttributesVersion:3,spoolWeightKg:old.spoolWeightKg,packWeightKg:old.packWeightKg};
     });
     const entry={version:1,fetchedAt:Date.now(),pageOpenedAt,rows:enrichedRows.map(({cached,fetchedAt,...row})=>row)};
     // Storage failures must not discard successfully retrieved live results.
@@ -126,7 +126,7 @@ globalThis.EbayListingCache = (() => {
   const enriching=new Set();
   const pageExtractions=new Map();
   function enrichLater(value,result,options={}) {
-    if(!result?.rows?.some(row=>options.force||row.productAttributesVersion!==2)||!globalThis.EbayShareAttributes?.enrich)return result;
+    if(!result?.rows?.some(row=>options.force||row.productAttributesVersion!==3)||!globalThis.EbayShareAttributes?.enrich)return result;
     const url=canonical(value);
     const jobKey=options.force?url+':page:'+options.pageOpenedAt:url;
     if(enriching.has(jobKey))return result;
@@ -134,13 +134,13 @@ globalThis.EbayListingCache = (() => {
     const rows=result.rows.map(row=>({...row})),fetchedAt=rows[0]?.fetchedAt;
     EbayShareAttributes.enrich(rows,async enriched=>serial(async()=>{
       const key=prefix+url,saved=(await chrome.storage.local.get(key))[key];
-      if(rows.every(row=>row.productAttributesVersion===2))enriching.delete(jobKey);
+      if(rows.every(row=>row.productAttributesVersion===3))enriching.delete(jobKey);
       if(!saved||(options.force?saved.pageOpenedAt!==options.pageOpenedAt:saved.fetchedAt!==fetchedAt))return;
       let changed=false;
       saved.rows=saved.rows.map(row=>{
-        if(String(row.id??'')!==String(enriched.id??'')||row.label!==enriched.label||(!options.force&&row.productAttributesVersion===2)||row.title!==enriched.title)return row;
+        if(String(row.id??'')!==String(enriched.id??'')||row.label!==enriched.label||(!options.force&&row.productAttributesVersion===3)||row.title!==enriched.title)return row;
         changed=true;
-        return {...row,productAttributes:enriched.productAttributes,productAttributesVersion:2,spoolWeightKg:enriched.spoolWeightKg,packWeightKg:enriched.packWeightKg};
+        return {...row,productAttributes:enriched.productAttributes,productAttributesVersion:3,spoolWeightKg:enriched.spoolWeightKg,packWeightKg:enriched.packWeightKg};
       });
       if(changed)await chrome.storage.local.set({[key]:saved});
     }),options).catch(console.error).finally(()=>enriching.delete(jobKey));

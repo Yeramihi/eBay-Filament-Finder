@@ -58,7 +58,7 @@ test('increasing lifetime does not resurrect data already removed under the shor
 
 test('cache reads and writes return while model enrichment is pending',async()=>{
   let complete;
-  const model={enrich:(rows,onRow)=>new Promise(resolve=>{complete=async()=>{rows[0].productAttributesVersion=2;rows[0].spoolWeightKg=.5;await onRow(rows[0]);resolve(rows);};})};
+  const model={enrich:(rows,onRow)=>new Promise(resolve=>{complete=async()=>{rows[0].productAttributesVersion=3;rows[0].spoolWeightKg=.5;await onRow(rows[0]);resolve(rows);};})};
   const h=setup({},model);
   const written=await h.api.put(url,[row]);
   const read=await h.api.get(url);
@@ -75,7 +75,7 @@ test('cache reads and writes return while model enrichment is pending',async()=>
 
 test('fresh listing prices preserve saved attributes for unchanged products',async()=>{
   const h=setup();
-  const enriched={...row,id:'123',title:'SUNLU PETG 10x1kg',productAttributesVersion:2,productAttributes:{spoolWeight:'1kg',packQuantity:10},spoolWeightKg:1,packWeightKg:10};
+  const enriched={...row,id:'123',title:'SUNLU PETG 10x1kg',productAttributesVersion:3,productAttributes:{spoolWeight:'1kg',packQuantity:10},spoolWeightKg:1,packWeightKg:10};
   await h.api.put(url,[enriched]);
   await h.api.put(url,[{...row,id:'123',title:enriched.title,amount:90}]);
   const saved=(await h.api.get(url)).rows[0];
@@ -90,7 +90,7 @@ test('every listing visit forces all variants through enrichment once, irrespect
   const calls=[];
   const model={enrich:async(rows,onRow,options)=>{calls.push({rows,options});}};
   const h=setup({},model);
-  const rows=[{...row,id:'1',productAttributesVersion:2},{...row,id:'2',label:'Black PETG'}];
+  const rows=[{...row,id:'1',productAttributesVersion:3},{...row,id:'2',label:'Black PETG'}];
   const opened=Date.UTC(2026,11,16);
   await h.api.refreshFromPage(url,rows,null,opened);
   assert.equal(calls.length,1);
