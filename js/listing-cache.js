@@ -17,7 +17,7 @@ globalThis.EbayListingCache = (() => {
       Number.isFinite(entry.fetchedAt) && Date.now()-entry.fetchedAt < (days[setting] || 30)*86400000;
   }
   function result(entry, cached) {
-    return {rows:entry.rows.map(row=>({...row,fetchedAt:entry.fetchedAt,cached}))};
+    return {rows:entry.rows.map(row=>({...row,...(row.listingDescription?{}:entry.sharedDescription?{listingDescription:entry.sharedDescription}:{}),fetchedAt:entry.fetchedAt,cached}))};
   }
   async function readMany(values) {
     const urls=[...new Set(values.map(canonical))];
@@ -51,7 +51,7 @@ globalThis.EbayListingCache = (() => {
       if(!valid(entry,saved[ageKey])) {expired.push(key);continue;}
       const url=key.slice(prefix.length), listing=metadata.get(url) || {};
       if(indexOnly) {items.push({url,...listing,title:entry.rows[0]?.title||listing.title,image:entry.rows[0]?.image||listing.image});continue;}
-      items.push({url,...listing,rows:result(entry,true).rows.map(row=>({...listing,...row,url,title:row.title||listing.title,image:row.image||listing.image}))});
+      items.push({url,...listing,rows:result(entry,true).rows.map(row=>({...listing,...row,...(row.listingDescription?{}:entry.sharedDescription?{listingDescription:entry.sharedDescription}:{}),url,title:row.title||listing.title,image:row.image||listing.image}))});
     }
     if(expired.length) await chrome.storage.local.remove(expired);
     return items;
@@ -62,12 +62,14 @@ globalThis.EbayListingCache = (() => {
     if(missing?.at>pageOpenedAt) return {persisted:false,removed:true,rows:[],cacheError:'This listing no longer exists on eBay.'};
     const previous=(await chrome.storage.local.get(prefix+url))[prefix+url];
     const enrichedRows=rows.map(row=>{
-      if(!preserveAttributes){const {productAttributes,attributes,productAttributesVersion,spoolWeightKg,packWeightKg,...fresh}=row;return fresh;}
+      if(!preserveAttributes){const {productAttributes,attributes,productAttributesVersion,spoolWeightKg,packWeightKg,totalWeightKg,...fresh}=row;return fresh;}
       const old=previous?.rows?.find(saved=>String(saved.id??'')===String(row.id??'')&&saved.label===row.label&&saved.title===row.title);
-      if(row.productAttributesVersion===4||old?.productAttributesVersion!==4)return row;
-      return {...row,productAttributes:old.productAttributes,productAttributesVersion:4,spoolWeightKg:old.spoolWeightKg,packWeightKg:old.packWeightKg};
+      if(row.productAttributesVersion===5||old?.productAttributesVersion!==5)return row;
+      return {...row,productAttributes:old.productAttributes,productAttributesVersion:5,spoolWeightKg:old.spoolWeightKg,packWeightKg:old.packWeightKg,totalWeightKg:old.totalWeightKg};
     });
-    const entry={version:1,fetchedAt:Date.now(),pageOpenedAt,rows:enrichedRows.map(({cached,fetchedAt,...row})=>row)};
+    const sharedDescriptions=new Set(enrichedRows.map(row=>row.listingDescription).filter(Boolean));
+    const sharedDescription=sharedDescriptions.size===1?[...sharedDescriptions][0]:null;
+    const entry={version:1,fetchedAt:Date.now(),pageOpenedAt,sharedDescription,rows:enrichedRows.map(({cached,fetchedAt,listingDescription,...row})=>({...row,...(sharedDescription||!listingDescription?{}:{listingDescription})}))};
     // Storage failures must not discard successfully retrieved live results.
     try {
       await chrome.storage.local.set({[prefix+url]:entry});
@@ -127,7 +129,7 @@ globalThis.EbayListingCache = (() => {
   const enriching=new Set();
   const pageExtractions=new Map();
   function enrichLater(value,result,options={}) {
-    if(!result?.rows?.some(row=>options.force||row.productAttributesVersion!==4)||!globalThis.EbayShareAttributes?.enrich)return result;
+    if(!result?.rows?.some(row=>options.force||row.productAttributesVersion!==5)||!globalThis.EbayShareAttributes?.enrich)return result;
     const url=canonical(value);
     const jobKey=options.force?url+':page:'+options.pageOpenedAt+':'+(options.queueId||0):url;
     if(enriching.has(jobKey))return result;
@@ -135,13 +137,13 @@ globalThis.EbayListingCache = (() => {
     const rows=result.rows.map(row=>({...row})),fetchedAt=rows[0]?.fetchedAt;
     EbayShareAttributes.enrich(rows,async enriched=>serial(async()=>{
       const key=prefix+url,saved=(await chrome.storage.local.get(key))[key];
-      if(rows.every(row=>row.productAttributesVersion===4))enriching.delete(jobKey);
+      if(rows.every(row=>row.productAttributesVersion===5))enriching.delete(jobKey);
       if(!saved||(options.force?saved.pageOpenedAt!==options.pageOpenedAt:saved.fetchedAt!==fetchedAt))return;
       let changed=false;
       saved.rows=saved.rows.map(row=>{
-        if(String(row.id??'')!==String(enriched.id??'')||row.label!==enriched.label||(!options.force&&row.productAttributesVersion===4)||row.title!==enriched.title)return row;
+        if(String(row.id??'')!==String(enriched.id??'')||row.label!==enriched.label||(!options.force&&row.productAttributesVersion===5)||row.title!==enriched.title)return row;
         changed=true;
-        return {...row,productAttributes:enriched.productAttributes,productAttributesVersion:4,spoolWeightKg:enriched.spoolWeightKg,packWeightKg:enriched.packWeightKg};
+        return {...row,productAttributes:enriched.productAttributes,productAttributesVersion:5,spoolWeightKg:enriched.spoolWeightKg,packWeightKg:enriched.packWeightKg,totalWeightKg:enriched.totalWeightKg};
       });
       if(changed)await chrome.storage.local.set({[key]:saved});
     }),options).catch(console.error).finally(()=>enriching.delete(jobKey));
@@ -168,7 +170,7 @@ globalThis.EbayListingCache = (() => {
     return result;
   };
   async function processRecords(records,options={}) {
-    const selected=records.filter(row=>row.productAttributesVersion!==4);
+    const selected=records.filter(row=>row.productAttributesVersion!==5);
     let completed=0;
     await EbayShareAttributes.enrich(selected,async enriched=>{
         await serial(async()=>{
@@ -178,7 +180,7 @@ globalThis.EbayListingCache = (() => {
           saved.rows=saved.rows.map(row=>{
             if(String(row.id??'')!==String(enriched.id??'')||row.label!==enriched.label||row.title!==enriched.title)return row;
             changed=true;
-            return {...row,productAttributes:enriched.productAttributes,productAttributesVersion:4,spoolWeightKg:enriched.spoolWeightKg,packWeightKg:enriched.packWeightKg};
+            return {...row,productAttributes:enriched.productAttributes,productAttributesVersion:5,spoolWeightKg:enriched.spoolWeightKg,packWeightKg:enriched.packWeightKg,totalWeightKg:enriched.totalWeightKg};
           });
           if(changed){await chrome.storage.local.set({[key]:saved});completed++;}
         });

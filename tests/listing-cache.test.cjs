@@ -74,7 +74,7 @@ test('cache reads and writes return while model enrichment is pending',async()=>
 
 test('fresh listing prices preserve saved attributes for unchanged products',async()=>{
   const h=setup();
-  const enriched={...row,id:'123',title:'SUNLU PETG 10x1kg',productAttributesVersion:4,productAttributes:{spoolWeight:'1kg',packQuantity:10},spoolWeightKg:1,packWeightKg:10};
+  const enriched={...row,id:'123',title:'SUNLU PETG 10x1kg',productAttributesVersion:5,productAttributes:{spoolWeight:'1kg',packQuantity:10},spoolWeightKg:1,packWeightKg:10};
   await h.api.put(url,[enriched]);
   await h.api.put(url,[{...row,id:'123',title:enriched.title,amount:90}]);
   const saved=(await h.api.get(url)).rows[0];

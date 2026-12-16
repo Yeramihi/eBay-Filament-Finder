@@ -9,13 +9,18 @@ test('description text preserves material/weight table rows and strips scripts',
   assert(!text.includes('unrelated code'));
   assert(text.includes('\n'));
 });
-test('worker fetches cross-origin seller table and saves its full text on rows',async()=>{
+test('worker fetches seller HTML and preserves table relationships on rows',async()=>{
   let requests=0;
   const api=setup(async url=>{requests++;assert.equal(new URL(url).hostname,'vi.vipr.ebaydesc.com');return {ok:true,text:async()=>fixture};});
   const rows=await api.enrich([{title:'JAYO 1.1KG TPU 500G',label:'High Speed Matte PETG - Mint green',listingDescription:'Item specifics',listingDescriptionUrl:'https://vi.vipr.ebaydesc.com/description'}]);
-  assert.match(rows[0].listingDescription,/High Speed Matte PETG \| 1\.1KG/);
+  assert.match(rows[0].listingDescription,/<td>High Speed Matte PETG<\/td><td>1\.1KG<\/td>/);
   assert.equal(rows[0].sellerDescriptionLoaded,true);
   await api.enrich(rows);assert.equal(requests,1);
+});
+test('sanitization retains image-only references and table structure while removing executable content',()=>{
+  const api=setup().sanitize;
+  const safe=api('<script>ignore</script><table><tr><th rowspan="2">Type</th><td><b>PLA</b></td></tr></table><img src="https://seller.example/p.png" alt="1 kg spool" onerror="alert(1)"><a href="https://example.test">More</a>');
+  assert(!safe.includes('<script>'));assert(!safe.includes('onerror='));assert.match(safe,/rowspan="2"/);assert.match(safe,/src="https:\/\/seller\.example\/p\.png"/);assert.match(safe,/alt="1 kg spool"/);assert.match(safe,/href="https:\/\/example\.test"/);
 });
 test('description fetching rejects unrelated hosts',async()=>{
   const api=setup(()=>assert.fail('must not fetch an unrelated URL'));

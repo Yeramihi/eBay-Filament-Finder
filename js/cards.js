@@ -5,6 +5,7 @@ globalThis.EbayCards = (() => {
   function weightText(kg,quantity,total,unit=weightUnit) {
     const number=new Intl.NumberFormat(navigator.language,{maximumFractionDigits:3});
     const weight=value=>number.format(value/(unit==='lb'?.45359237:1))+' '+unit;
+    if(!(Number.isFinite(kg)&&kg>0))return Number.isFinite(total)&&total>0?'Total filament weight: '+weight(total)+' · spool breakdown unknown':'';
     if(Number.isSafeInteger(quantity)&&quantity>0) {
       const pack=Number.isFinite(total)&&total>0?total:kg*quantity;
       return 'Pack: '+number.format(quantity)+(quantity===1?' spool × ':' spools × ')+weight(kg)+' each · '+weight(pack)+' total';
@@ -530,10 +531,10 @@ globalThis.EbayCards = (() => {
     if(row.isAuction)field('Sale type','Auction — current bid; final price may change');
     const ambiguousTypes=EbayVariants.ambiguousFilamentTypes?.(row) || [];
     if(ambiguousTypes.length)field('Material','Not recognised types',`No variant choices are available. The title names ${ambiguousTypes.join(', ')}, so the actual filament type cannot be identified reliably.`);
-    if(Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0){
+    if((Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0)||(Number.isFinite(row.packWeightKg)&&row.packWeightKg>0)){
       const node=document.createElement('span');node.className='field';
       const quantity=row.productAttributes?.packQuantity;
-      node.dataset.kg=row.spoolWeightKg;
+      node.dataset.kg=Number.isFinite(row.spoolWeightKg)?row.spoolWeightKg:'';
       if(Number.isSafeInteger(quantity))node.dataset.quantity=quantity;
       if(Number.isFinite(row.packWeightKg))node.dataset.totalKg=row.packWeightKg;
       node.textContent=weightText(row.spoolWeightKg,quantity,row.packWeightKg);

@@ -274,7 +274,7 @@
       rows=rows.map(row=>{
         const updated=entry.rows.find(r=>String(r.id??'')===String(row.id??'')&&r.label===row.label);
         if(!updated)return row;
-        const attributes={productAttributes:updated.productAttributes,productAttributesVersion:updated.productAttributesVersion,spoolWeightKg:updated.spoolWeightKg,packWeightKg:updated.packWeightKg};
+        const attributes={productAttributes:updated.productAttributes,productAttributesVersion:updated.productAttributesVersion,spoolWeightKg:updated.spoolWeightKg,packWeightKg:updated.packWeightKg,totalWeightKg:updated.totalWeightKg};
         if(Object.entries(attributes).every(([key,value])=>JSON.stringify(row[key])===JSON.stringify(value)))return row;
         // Row-keyed price and DOM caches must see a new identity after enrichment.
         return {...row,...attributes};
@@ -330,7 +330,7 @@
   const savedAttributes=new Map();
   const attributeKey=row=>JSON.stringify([String(row.id??''),row.label,row.title]);
   function rememberAttributes(rows) {
-    for(const row of rows||[]){if(row.productAttributesVersion===4)savedAttributes.set(attributeKey(row),{productAttributes:row.productAttributes,productAttributesVersion:4,spoolWeightKg:row.spoolWeightKg,packWeightKg:row.packWeightKg});else savedAttributes.delete(attributeKey(row));}
+    for(const row of rows||[]){if(row.productAttributesVersion===5)savedAttributes.set(attributeKey(row),{productAttributes:row.productAttributes,productAttributesVersion:5,spoolWeightKg:row.spoolWeightKg,packWeightKg:row.packWeightKg,totalWeightKg:row.totalWeightKg});else savedAttributes.delete(attributeKey(row));}
   }
   rememberAttributes(comparisonBaseline?.rows);
   const readListing = () => {const info=EbayVariants.listingFilamentInfo(document);const full=sellerDescriptionState?.url===info.descriptionUrl?sellerDescriptionState:null;const listingDescription=full?.text||info.description||'';return EbayListingData().map(row=>({...row,listingDescription,listingDescriptionUrl:info.descriptionUrl,sellerDescriptionLoaded:!!full,...savedAttributes.get(attributeKey(row))}));};
