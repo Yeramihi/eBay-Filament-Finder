@@ -191,7 +191,7 @@ globalThis.EbayCards = (() => {
       const action=document.createElement('span');action.className='finder-share-action';action.append(share);footer.append(action);
     }
     /* DEV_ONLY_START */
-    if(chrome.runtime.getManifest().version_name?.endsWith('-dev')&&!row.hiddenPreview){
+    if(chrome.runtime.getManifest().version_name?.endsWith('-dev')&&!row.hiddenPreview&&!row.outOfStock&&row.inStock!==false){
       const inspect=document.createElement('button');inspect.type='button';inspect.className='finder-button';
       inspect.textContent='Inspect AI (dev)';
       inspect.setAttribute('aria-label','Inspect AI: '+(row.label||row.title));

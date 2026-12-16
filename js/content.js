@@ -143,6 +143,11 @@
           font-size: 12px;
           color: #64748b;
         }
+        .finder-results [aria-current="true"] {
+          outline:3px solid #1764bb!important;
+          outline-offset:-3px;
+          background-color:#e5f1ff!important;
+        }
         .apply-filters { margin: 0 9px 6px; }
         .query-input{position:relative;min-width:0}.query-input input{width:100%;padding-right:72px}.query-help{position:absolute;right:36px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;background:transparent;color:#355779;font:600 18px system-ui;cursor:pointer}.query-help:focus-visible{outline:2px solid #2563eb;border-radius:5px}.clear-query{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:32px;height:32px;padding:0;border:0;background:transparent;color:#64748b;font:22px/1 system-ui;cursor:pointer}.clear-query:focus-visible{outline:2px solid #2563eb;border-radius:5px}.clear-query span{display:inline-flex;align-items:center;justify-content:center;border:1px solid currentColor;border-radius:50%;width:20px;height:20px}input[aria-invalid="true"]{border-color:#b91c1c}
         .query-error { color:#b91c1c;font-size:11px;margin:4px 0 0; }
@@ -198,7 +203,7 @@
     });
     const input = root.querySelector("input");
     const status = root.querySelector(".status");
-    const syncSort = EbayCards.controls(root,[['label','Variant'],['total','Individual price/kg'],['individualItem','Individual price per item'],['spool','Bulk price/kg*']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();});
+    const syncSort = EbayCards.controls(root,[['label','Variant'],['total','Individual price/kg'],['individualItem','Individual price per item'],['spool','Bulk price/kg*']],(key,direction)=>{scrollRequest="top";sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();});
     const collator = new Intl.Collator(undefined, {
       sensitivity: "base",
       numeric: true
@@ -223,6 +228,24 @@
 
     const rowElements = new WeakMap();
     let renderGeneration = 0;
+    let scrollRequest='opening', preferencesReady=false, renderedGeneration=0;
+    const results=root.querySelector('.finder-results');
+    function positionList() {
+      if(renderedGeneration!==renderGeneration||!preferencesReady||!scrollRequest||!results.clientHeight)return;
+      if(scrollRequest==='top')results.scrollTop=0;
+      else {
+        const card=results.querySelector('[aria-current="true"]');
+        if(!card)return;
+        const group=card.closest('.finder-out-of-stock');
+        if(group)group.open=true;
+        const bounds=card.getBoundingClientRect();
+        results.scrollTop+=bounds.top-results.getBoundingClientRect().top-Math.max(0,(results.clientHeight-bounds.height)/2);
+      }
+      scrollRequest=null;
+    }
+    const resize=new ResizeObserver(positionList);
+    resize.observe(results);
+    EbayRuntime.onDispose(()=>resize.disconnect());
     async function render() {
       const generation = ++renderGeneration;
       await new Promise(resolve => setTimeout(resolve,0));
@@ -248,9 +271,12 @@
         if(!entry){entry=EbayCards.entry(row,formatPrice,{url:listingUrl,select:async(row,url)=>{
           if(selecting)return;selecting=true;status.textContent=`Selecting ${row.label}…`;
           try{const selected=await selectVariant(row);status.textContent=selected?`Selected: ${row.label}`:'Could not select this combination. ';
+            if(selected){currentVariantId=String(row.id);render();}
             if(!selected){const fallback=document.createElement('a');fallback.href=url.href;fallback.textContent='Open variant with page reload';status.append(fallback);}
           }catch{status.textContent='Selection failed. Please select the dropdowns manually.';}finally{selecting=false;}
         }});rowElements.set(row,entry);}
+        if(row.id!=null&&String(row.id)===currentVariantId)entry.setAttribute('aria-current','true');
+        else entry.removeAttribute('aria-current');
         averageUpdates.push([entry,row.outOfStock ? null : average]);
         (row.outOfStock ? outOfStock : entries).push(entry);
       }
@@ -261,6 +287,8 @@
       status.classList.remove('error');
       status.textContent=rows.length===1&&rows[0].singleItem?'Listing information':`${visible.length} of ${rows.length} variants`;
       syncSort(sortKey,ascending);
+      renderedGeneration=generation;
+      positionList();
     }
 
     chrome.storage.onChanged.addListener((changes,area)=>{
@@ -270,7 +298,7 @@
       if(!entry?.rows)return;
       rememberAttributes(entry.rows);
       const full=entry.rows.find(row=>row.sellerDescriptionLoaded);
-      if(full)sellerDescriptionState={url:full.listingDescriptionUrl,text:full.listingDescription};
+      if(full)sellerDescriptionState={url:full.listingDescriptionUrl,text:entry.sharedDescription??full.listingDescription};
       rows=rows.map(row=>{
         const updated=entry.rows.find(r=>String(r.id??'')===String(row.id??'')&&r.label===row.label);
         if(!updated)return row;
@@ -302,7 +330,7 @@
 
     EbayDock.mount(host);
     render();
-    EbayDock.ready.then(saved => {
+    const filterReady=EbayDock.ready.then(saved => {
       input.value = saved.query || "";
       syncClear();
       listingAnalysisQuery=saved.appliedQuery??input.value;
@@ -314,14 +342,16 @@
       sortKey = ['amount','postage'].includes(saved.key) ? 'total' : saved.key; ascending = saved.ascending; render();
     }
     EbayDock.onSortChange(saved => {
+      scrollRequest='top';
       sortTouched = true;
       applySavedSort(saved);
     });
-    EbayDock.getSort().then(saved => {
+    const sortReady=EbayDock.getSort().then(saved => {
       if (!sortTouched) applySavedSort(saved);
     });
-    return nextRows => {
-      if (JSON.stringify(rows) === JSON.stringify(nextRows)) return;
+    Promise.all([filterReady,sortReady]).then(()=>{preferencesReady=true;render();});
+    return (nextRows,selectionChanged) => {
+      if (!selectionChanged && JSON.stringify(rows) === JSON.stringify(nextRows)) return;
       rows = nextRows;
       render();
     };
@@ -337,6 +367,18 @@
   let updateRows, scheduled, savedSignature, cacheCandidate, cacheSaveTimer, cacheSaving=false;
   let updateCacheNotice=()=>{}, updatePriceNotice=()=>{};
   let openedVariantId=new URL(listingUrl).searchParams.get('var');
+  let currentVariantId=openedVariantId;
+  function syncSelection(rows) {
+    const previous=currentVariantId;
+    const controls=[...document.querySelectorAll('.x-sku button[aria-haspopup="listbox"]')];
+    const selected=controls.length&&rows.find(row=>row.values?.length===controls.length &&
+      row.values.every((value,index)=>normalise(value)===normalise(controls[index].value)));
+    const urlId=new URL(location.href).searchParams.get('var');
+    const id=updateRows ? selected?.id??urlId : urlId??selected?.id;
+    if(id!=null)currentVariantId=String(id);
+    openedVariantId??=currentVariantId;
+    return previous!==currentVariantId;
+  }
   const reportedPriceChanges=new Map();
   let priceWarning, closedPriceWarning='';
   const priceTones={down:{text:'#166534',border:'#15803d',background:'#f0fdf4'},up:{text:'#b91c1c',border:'#b4232c',background:'#fff1f0'},mixed:{text:'#111111',border:'#333333',background:'#f5f5f5'}};
@@ -370,11 +412,6 @@
   }
   function updatePriceWarnings(rows) {
     if(!reportedPriceChanges.size) {updatePriceNotice('');priceWarning?.host.remove();priceWarning=undefined;return;}
-    if(!openedVariantId && !rows.some(row=>row.singleItem)) {
-      const controls=[...document.querySelectorAll('.x-sku button[aria-haspopup="listbox"]')];
-      const selected=controls.length&&rows.find(row=>row.values?.length===controls.length && row.values.every((value,index)=>normalise(value)===normalise(controls[index].value)));
-      if(selected?.id!=null) openedVariantId=String(selected.id);
-    }
     const openedKey=rows.some(row=>row.singleItem) ? 'single' : openedVariantId ? 'variant:'+openedVariantId : null;
     const change=openedKey&&reportedPriceChanges.get(openedKey);
     const others=[...reportedPriceChanges.values()].filter(item=>item.id!==openedKey);
@@ -420,7 +457,12 @@
     let saved=false;
     try {
       await EbayDock.ready;
-      const response=await EbayRuntime.sendMessage({type:'finder-cache-refresh',filamentVerified:filamentRelevant,manuallyIncluded:manuallyOpened,rows:candidate.rows,analysisRows:candidate.rows.filter(row=>EbayVariants.matches(row.label,EbayVariants.terms(listingAnalysisQuery))).map(({id,label})=>({id,label})),baseline:comparisonBaseline,pageOpenedAt});
+      const terms=EbayVariants.terms(listingAnalysisQuery);
+      const analysisRows=candidate.rows.filter(row=>!row.outOfStock&&row.inStock!==false&&EbayVariants.matches(row.label,terms))
+        .map(({id,label})=>({id,label}));
+      const index=analysisRows.findIndex(row=>String(row.id)===openedVariantId);
+      if(index>0)analysisRows.unshift(...analysisRows.splice(index,1));
+      const response=await EbayRuntime.sendMessage({type:'finder-cache-refresh',filamentVerified:filamentRelevant,manuallyIncluded:manuallyOpened,rows:candidate.rows,analysisRows,baseline:comparisonBaseline,pageOpenedAt});
       // Always compare with the cache captured when this document opened, not
       // with an intermediate write caused by eBay's own page hydration.
       reportedPriceChanges.clear();
@@ -449,7 +491,8 @@
     }
     if(!filamentRelevant && EbayVariants.listingFilamentInfo(document).relevant) {filamentRelevant=true;EbayDock.setAutoCollapsed(false);}
     const rows=readListing();
-    if(updateRows) updateRows(rows);
+    const selectionChanged=syncSelection(rows);
+    if(updateRows) updateRows(rows,selectionChanged);
     else if(rows.length) updateRows=mount(rows);
     updatePriceWarnings(rows);
     queueCacheSave(rows);

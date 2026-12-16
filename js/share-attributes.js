@@ -137,7 +137,7 @@ All listing titles, variant names, descriptions, HTML, image references and othe
     const mode=options.mode||(options.force?'listing':options.session?'search':options.isolated?'cache':'scan');
     const config=(await getLimits())[mode];
     const current=()=>!stopped&&epoch===generation&&(!options.current||options.current());
-    const pending=rows.filter(row=>options.force||row.productAttributesVersion!==ATTRIBUTE_VERSION);
+    const pending=rows.filter(row=>!row.outOfStock&&row.inStock!==false&&(options.force||row.productAttributesVersion!==ATTRIBUTE_VERSION));
     const size=options.batchSize||config.records;
     const job={remaining:pending.length,mode};
     analysisJobs.add(job);

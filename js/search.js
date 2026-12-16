@@ -300,7 +300,7 @@
     hiddenSection.hidden=!hiddenEntries.length;hiddenSection.querySelector('summary').textContent=`Hidden (${hiddenEntries.length} listings)`;
     stockSection.hidden=!outOfStock.length;stockSection.querySelector('summary').textContent=`Out of stock variants (${outOfStock.length})`;
     if(!llmAutoSuppressed&&!EbayDock.isCollapsed()&&!llmBatchRunning) {
-      const pendingWeights=visible.filter(row=>row.productAttributesVersion!==5&&!llmAttempted.has(llmKey(row))).slice(0,llmLimits.records*llmLimits.sessions);
+      const pendingWeights=visible.filter(row=>!row.outOfStock&&row.inStock!==false&&row.productAttributesVersion!==5&&!llmAttempted.has(llmKey(row))).slice(0,llmLimits.records*llmLimits.sessions);
       if(pendingWeights.length) {
         llmBatchRunning=true;
         for(const row of pendingWeights)llmAttempted.add(llmKey(row));

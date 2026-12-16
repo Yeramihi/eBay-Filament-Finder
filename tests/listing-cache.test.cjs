@@ -85,7 +85,7 @@ test('fresh listing prices preserve saved attributes for unchanged products',asy
   assert.equal((await h.api.get(url)).rows[0].packWeightKg,undefined);
 });
 
-test('every listing visit forces all variants through enrichment once, irrespective of saved attributes',async()=>{
+test('each visit retries missing or obsolete analysis once',async()=>{
   const calls=[];
   const model={enrich:async(rows,onRow,options)=>{calls.push({rows,options});}};
   const h=setup({},model);
@@ -102,7 +102,7 @@ test('every listing visit forces all variants through enrichment once, irrespect
   assert.equal(calls[0].options.current(),false);
   assert.equal(calls[1].options.current(),true);
 });
-test('a new listing visit replaces old extracted attributes before fresh processing completes',async()=>{
+test('a new listing visit replaces obsolete extracted attributes before fresh processing completes',async()=>{
   const h=setup();
   const original={...row,title:'SUNLU PETG',id:'1',productAttributesVersion:4,productAttributes:{spoolWeight:'1kg',packQuantity:10},spoolWeightKg:1,packWeightKg:10};
   await h.api.put(url,[original]);
@@ -152,4 +152,34 @@ test('listing reload caches every variant but only queues variants matching the 
   assert.equal((await h.api.get(url)).rows.length,3);
   assert.equal(calls.length,1);
   assert.deepEqual(calls[0].rows.map(row=>row.id),['1','2']);
+});
+
+test('price refresh retains completed variants and queues only available pending rows in request order',async()=>{
+  const calls=[];
+  const h=setup({}, {enrich:async rows=>calls.push(Array.from(rows,r=>r.id))});
+  const known={...row,id:'1',title:'PLA',productAttributesVersion:5,productAttributes:{spoolWeight:'1kg'},spoolWeightKg:1};
+  await h.api.put(url,[known]);
+  const visit=Date.UTC(2026,11,17);
+  const fresh={...row,id:'1',title:'PLA',amount:12};
+  await h.api.refreshFromPage(url,[fresh],null,visit);
+  assert.equal(calls.length,0);
+  const saved=(await h.api.get(url)).rows[0];
+  assert.equal(saved.amount,12);
+  assert.equal(saved.spoolWeightKg,1);
+  const rows=[fresh,{...fresh,id:'2'},{...fresh,id:'3',outOfStock:true},{...fresh,id:'4'}];
+  await h.api.refreshFromPage(url,rows,null,visit+1,[rows[3],...rows.slice(0,3)]);
+  assert.deepEqual(calls,[['4','2']]);
+  assert.equal((await h.api.get(url)).rows.length,4);
+  await h.api.refreshFromPage(url,[{...fresh,label:'Blue PLA'}],null,visit+2);
+  assert.deepEqual(calls[1],['1']);
+});
+
+test('unavailable variants skip scan, visible search and background analysis',async()=>{
+  let calls=0;
+  const h=setup({}, {enrich:async()=>calls++,newSession:async()=>calls++,getLimits:async()=>({search:{records:10,sessions:1}})});
+  const unavailable={...row,id:'1',inStock:false,outOfStock:true};
+  await h.api.put(url,[unavailable]);
+  await h.api.enrichVisible([{...unavailable,url}]);
+  await h.api.enrichMissing();
+  assert.equal(calls,0);
 });

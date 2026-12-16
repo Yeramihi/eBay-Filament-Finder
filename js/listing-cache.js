@@ -56,13 +56,13 @@ globalThis.EbayListingCache = (() => {
     if(expired.length) await chrome.storage.local.remove(expired);
     return items;
   }
-  async function write(value, rows, pageOpenedAt=Date.now(),preserveAttributes=true) {
+  async function write(value, rows, pageOpenedAt=Date.now(),fromPage=false) {
     const url=canonical(value);
     const missing=(await chrome.storage.local.get(missingPrefix+url))[missingPrefix+url];
     if(missing?.at>pageOpenedAt) return {persisted:false,removed:true,rows:[],cacheError:'This listing no longer exists on eBay.'};
     const previous=(await chrome.storage.local.get(prefix+url))[prefix+url];
     const enrichedRows=rows.map(row=>{
-      if(!preserveAttributes){const {productAttributes,attributes,productAttributesVersion,spoolWeightKg,packWeightKg,totalWeightKg,...fresh}=row;return fresh;}
+      if(fromPage){const {productAttributes,attributes,productAttributesVersion,spoolWeightKg,packWeightKg,totalWeightKg,...fresh}=row;row=fresh;}
       const old=previous?.rows?.find(saved=>String(saved.id??'')===String(row.id??'')&&saved.label===row.label&&saved.title===row.title);
       if(row.productAttributesVersion===5||old?.productAttributesVersion!==5)return row;
       return {...row,productAttributes:old.productAttributes,productAttributesVersion:5,spoolWeightKg:old.spoolWeightKg,packWeightKg:old.packWeightKg,totalWeightKg:old.totalWeightKg};
@@ -106,7 +106,7 @@ globalThis.EbayListingCache = (() => {
     }
     // Comparison and replacement share the cache queue so a concurrent scan
     // cannot change the baseline between these two operations.
-    return {...await write(url,rows,pageOpenedAt,previous?.pageOpenedAt===pageOpenedAt),priceChanges};
+    return {...await write(url,rows,pageOpenedAt,true),priceChanges};
   }
   async function removeExpired() {
     const saved=await chrome.storage.local.get(null);
@@ -126,6 +126,7 @@ globalThis.EbayListingCache = (() => {
     if(keys.length) await chrome.storage.local.remove(keys);
     return {cleared:true,count:keys.length};
   });
+  const available=row=>!row.outOfStock && row.inStock!==false;
   const enriching=new Set();
   const pageExtractions=new Map();
   function enrichLater(value,result,options={}) {
@@ -134,7 +135,9 @@ globalThis.EbayListingCache = (() => {
     const jobKey=options.force?url+':page:'+options.pageOpenedAt+':'+(options.queueId||0):url;
     if(enriching.has(jobKey))return result;
     enriching.add(jobKey);
-    const rows=result.rows.map(row=>({...row})),fetchedAt=rows[0]?.fetchedAt;
+    const rows=result.rows.filter(row=>available(row)&&row.productAttributesVersion!==5).map(row=>({...row}));
+    if(!rows.length){enriching.delete(jobKey);return result;}
+    const fetchedAt=rows[0].fetchedAt;
     EbayShareAttributes.enrich(rows,async enriched=>serial(async()=>{
       const key=prefix+url,saved=(await chrome.storage.local.get(key))[key];
       if(rows.every(row=>row.productAttributesVersion===5))enriching.delete(jobKey);
@@ -163,14 +166,18 @@ globalThis.EbayListingCache = (() => {
       const url=canonical(value);
       if(pageExtractions.get(url)!==pageOpenedAt) {
         pageExtractions.set(url,pageOpenedAt);
-        const selected=analysisRequests===null?result.rows:result.rows.filter(row=>analysisRequests.some(wanted=>String(wanted.id??'')===String(row.id??'')&&wanted.label===row.label));
+        const identity=row=>JSON.stringify([String(row.id??''),row.label]);
+        const order=new Map(analysisRequests?.map((row,index)=>[identity(row),index]));
+        const selected=analysisRequests===null?result.rows:result.rows.filter(row=>order.has(identity(row)))
+          .sort((a,b)=>order.get(identity(a))-order.get(identity(b)));
         enrichLater(url,{...result,rows:selected},{force:true,isolated:true,mode:'listing',pageOpenedAt,current:()=>pageExtractions.get(url)===pageOpenedAt});
       }
     }
     return result;
   };
   async function processRecords(records,options={}) {
-    const selected=records.filter(row=>row.productAttributesVersion!==5);
+    const selected=records.filter(row=>available(row)&&row.productAttributesVersion!==5);
+    if(!selected.length)return {completed:0};
     let completed=0;
     await EbayShareAttributes.enrich(selected,async enriched=>{
         await serial(async()=>{
@@ -202,6 +209,7 @@ globalThis.EbayListingCache = (() => {
       return row?[{...row,url:item.url}]:[];
     });
     if(!current())return {cancelled:true};
+    if(!records.some(row=>available(row)&&row.productAttributesVersion!==5))return {completed:0};
     if(config.sessions>1)return processRecords(records,{mode:'search',current});
     if(!searchSessions.has(scope))searchSessions.set(scope,EbayShareAttributes.newSession());
     const active=await searchSessions.get(scope);

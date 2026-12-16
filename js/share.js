@@ -282,7 +282,7 @@ globalThis.EbayShare = (() => {
     exit.addEventListener('click',()=>dismiss(true));window.addEventListener('pointerdown',outside,true);root.addEventListener('keydown',escape,true);
     window.addEventListener('resize',position);window.addEventListener('scroll',scroll,true);
     active={button,popup,dismiss};position();exit.focus();
-    if(typeof globalThis.EbayRuntime?.sendMessage==='function') {
+    if(!row.outOfStock&&row.inStock!==false&&row.productAttributesVersion!==5&&typeof globalThis.EbayRuntime?.sendMessage==='function') {
       aiNote.textContent='Retrieving additional information…';
       aiNote.className='finder-share-note finder-share-retrieving';
       const needed=fields.some(key=>deal.attributes[key]==null);
