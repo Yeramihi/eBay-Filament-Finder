@@ -51,7 +51,7 @@ function harness({fastRetries=false,query='yellow PLA silk',visibleMode=false,pa
       isCollapsed:()=>collapsed.at(-1)===true,
       save:x=>snapshots.push(x),saveSort(){},onSortChange(){},getSort:async()=>null},
     EbayCards:{controls:()=>()=>{},tooltip(){},setFiltersExpanded:(r,v)=>{get('.finder-toolbar').hidden=!v;},
-      showEntries(){},emptyState:()=>({}),entry:()=>({}),updateAverage(){}},
+      showEntries(){},emptyState:()=>({}),entry:()=>({}),updateAverage(){},updateSort(){}},
     EbaySearchView:{yieldTurn:()=>Promise.resolve(),sort:async(rows,compare,current)=>current()?rows.sort(compare):null,create:()=>({set(container,rows){rendered.push(rows);},dispose(){}})},
     EbayVariants:{ambiguousFilamentTypes:materialContext.EbayVariants.ambiguousFilamentTypes,attachQueryValidation:materialContext.EbayVariants.attachQueryValidation,spoolEstimate:()=>({}),comparePrice:()=>0, terms:q=>q.toLowerCase().split(/\s+/).filter(Boolean), matchingAverage:()=>null, matches:(text,words)=>words.every(word=>text.toLowerCase().includes(word))}
   };

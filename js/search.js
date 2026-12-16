@@ -200,7 +200,7 @@
       }
       EbayCards.updateHidden(entry,hiddenUntil(row.url));
       EbayCards.updateAverage(entry,row.hiddenPreview||row.outOfStock ? null : context.averages.get(row.url),price,context.sortKey);
-      for(const field of entry.querySelectorAll('[data-sort-field]')) field.classList.toggle('sort-active',field.dataset.sortField===context.sortKey||field.dataset.sortAlias===context.sortKey);
+      EbayCards.updateSort(entry,context.sortKey);
     });
   let renderGeneration = 0, disposed=false;
   let cacheRevision=0, cacheSyncTimer, cacheSyncBusy=false, cacheSyncAgain=false;

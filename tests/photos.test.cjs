@@ -30,6 +30,7 @@ function setup(){
   const root=new Node('shadow-root'),window=new Node('window');
   const context={Option:function(text,value){const node=new Node('option');node.textContent=text;node.value=value;return node;},URL,Intl,console,setTimeout,clearTimeout,innerWidth:1280,innerHeight:720,window,document:{createElement:tag=>new Node(tag),createTextNode:text=>{const node=new Node('#text');node.textContent=text;return node;}},chrome:{runtime:{getURL:path=>'chrome-extension://fixture/'+path}},EbayRuntime:{onDispose(){}}};
   vm.runInNewContext(fs.readFileSync(`${__dirname}/../js/variants.js`,'utf8'),context);
+  vm.runInNewContext(fs.readFileSync(`${__dirname}/../js/share.js`,'utf8'),context);
   vm.runInNewContext(fs.readFileSync(`${__dirname}/../js/cards.js`,'utf8'),context);
   return {root,api:context.EbayCards,variants:context.EbayVariants};
 }
@@ -72,4 +73,33 @@ test('images retain a placeholder until loaded and failed photos cannot retain o
   first.remove();root.prepend(refreshed);assert.equal(refreshed.querySelector('img').style.visibility,'hidden');
   refreshed.querySelector('img').fire('error');assert.equal(refreshed.querySelector('img'),null);
   assert.match(refreshed.querySelector('.finder-image').style.backgroundImage,/icon-48/);
+});
+
+test('tile summary follows sorting, including unchanged averages and identity-only sorting',()=>{
+  const {root,api,variants}=setup();
+  const row={url:'https://www.ebay.co.uk/itm/123',id:'456',title:'Filament buy 3 get 1 free',label:'Yellow PLA',amount:10,total:10,postage:0,currency:'GBP',inStock:true};
+  const format=r=>'£'+r.amount.toFixed(2),card=api.entry(row,format,{search:true});root.append(card);
+  const value=card.querySelector('.finder-tile-value');assert.equal(value.textContent,'Individual purchase: £10.00');
+  const average=variants.matchingAverage([row]);api.updateAverage(card,average,format,'average');assert.match(value.textContent,/Mixed bulk average:/);
+  api.updateAverage(card,average,format,'spool');assert.match(value.textContent,/Bulk purchase\*: £7.50/);
+  api.updateSort(card,'title');assert.equal(value.hidden,true);assert.equal(value.textContent,'');
+  api.updateAverage(card,null,format,'average');assert.equal(value.textContent,'Mixed bulk average: Unknown');assert.equal(value.hidden,false);
+});
+test('tile details are click-only, preserve all original fields, and restore focus on close',()=>{
+  const {root,api}=setup();
+  const row={url:'https://www.ebay.co.uk/itm/123',id:'456',title:'Filament',label:'Yellow PLA',amount:10,total:10,postage:0,currency:'GBP',inStock:true,coupon:{percent:20},cached:true,fetchedAt:Date.now()};
+  const card=api.entry(row,r=>'£'+r.amount.toFixed(2),{search:true});root.append(card);
+  const info=card.querySelector('.tile-info');info.fire('pointerenter');assert.equal(root.querySelector('.finder-photo-details'),null);
+  info.fire('click');const panel=root.querySelector('.finder-photo-details');
+  for(const text of ['Listing: Filament','Variant: Yellow PLA','Individual purchase: £8.00','Bulk purchase*','Coupon','Cached','Stock: In stock'])assert.ok(panel.textContent.includes(text),text);
+  assert.equal(panel.querySelector('.tile-info'),null);assert.equal(panel.querySelector('.finder-tile-summary'),null);
+  panel.querySelector('.photo-details-close').fire('click');assert.equal(root.querySelector('.finder-photo-details'),null);assert.equal(info.attrs['aria-expanded'],'false');
+});
+test('share and management buttons occupy the same footer outside the listing link',()=>{
+  const {root,api}=setup();
+  const row={url:'https://www.ebay.co.uk/itm/123',id:'456',title:'Filament',label:'Yellow PLA',amount:10,total:10,postage:0,currency:'GBP',inStock:true};
+  const card=api.entry(row,r=>'£'+r.amount,{search:true,clearCache(){},refresh(){},hideListing(){}});root.append(card);
+  const footer=card.querySelector('.finder-entry-actions'),cache=card.querySelector('.listing-cache-actions'),share=card.querySelector('.finder-share-action');
+  assert.equal(cache.parent,footer);assert.equal(share.parent,footer);assert.equal(footer.parent,card);
+  assert.equal(card.querySelector('.listing-content').querySelector('.finder-share-button'),null);
 });

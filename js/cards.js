@@ -57,7 +57,10 @@ globalThis.EbayCards = (() => {
     .photos-only>.finder-virtual-spacer,.photos-only>.finder-empty{grid-column:1/-1}
     .finder-photo-details{box-sizing:border-box;position:fixed;inset:auto;margin:0;width:380px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:10px;border:1px solid #aab7c7;border-radius:10px;background:white;color:#18212f;box-shadow:0 6px 24px #17365d44;overflow:auto;overscroll-behavior:contain;font:13px/1.5 system-ui}
     .photo-details-close{display:block;margin:0 0 8px auto;padding:4px 9px;border:1px solid #aab7c7;border-radius:5px;background:#f4f7fb;color:#17365d;font:12px system-ui;cursor:pointer}
-    .finder-share-action{display:flex;justify-content:flex-end;clear:both;margin-top:6px}.finder-share-button{min-height:28px;padding:3px 8px;border:1px solid #9badc0;border-radius:5px;background:#f4f7fb;color:#17365d;font:600 11px/1.4 system-ui;cursor:pointer}.finder-share-button:hover{background:#e6eff9}.finder-share-button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}.finder-entries.lines .finder-entry:has(>.finder-share-action){position:relative;padding-right:82px;min-height:32px}.finder-entries.lines .finder-share-action{display:inline-flex;position:absolute;right:0;top:0;margin:0;vertical-align:middle}.photos-only>.finder-entry>.finder-share-action{position:absolute;bottom:5px;right:5px;margin:0}.photos-only>.finder-entry>.finder-share-action button{background:#fffffff2;box-shadow:0 1px 4px #0002}
+    .finder-entry-actions{display:flex;align-items:center;gap:8px;clear:both;margin-top:8px}.finder-entry-actions>.listing-cache-actions{flex:1;min-width:0;margin:0;clear:none}.finder-share-action{display:flex;justify-content:flex-end;margin-left:auto;flex:none}.finder-share-button{min-height:28px;padding:3px 8px;border:1px solid #9badc0;border-radius:5px;background:#f4f7fb;color:#17365d;font:600 11px/1.4 system-ui;cursor:pointer}.finder-share-button:hover{background:#e6eff9}.finder-share-button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}.finder-entries.lines .finder-entry:has(.finder-share-action){position:relative;padding-right:82px;min-height:32px}.finder-entries.lines .finder-share-action{display:inline-flex;position:absolute;right:0;top:0;margin:0;vertical-align:middle}.photos-only>.finder-entry>.finder-entry-actions{position:absolute;bottom:5px;right:5px;margin:0}.finder-entries.lines .finder-entry-actions{display:inline;margin:0}.photos-only>.finder-entry>.finder-entry-actions .finder-share-button{background:#fffffff2;box-shadow:0 1px 4px #0002}
+
+    .finder-tile-summary{display:none}.finder-entries:not(.lines):not(.photos-only)>.finder-entry .field:not(.identity-field){display:none}.finder-entries:not(.lines):not(.photos-only)>.finder-entry .hidden-until{display:none}
+    .finder-entries:not(.lines):not(.photos-only)>.finder-entry>.finder-tile-summary{display:flex;align-items:center;gap:8px;margin:7px 0 0;padding:5px 7px;border-radius:5px;background:#e5f0e9;font-weight:650}.finder-tile-value{min-width:0;flex:1}.tile-info{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:1px solid #9badc0;border-radius:50%;background:#fff;color:#355779;font:16px/1 system-ui;cursor:pointer}.tile-info:focus-visible{outline:3px solid #2563eb;outline-offset:2px}.finder-entries:not(.lines):not(.photos-only)>.finder-entry>.finder-tile-summary.identity-sort{justify-content:flex-end;background:transparent;padding:0;margin-top:3px}
     .finder-entry::after{content:'';display:block;clear:both}.finder-entries.lines{gap:2px;padding:6px 8px}.finder-entries.lines .finder-entry{min-height:0;padding:3px 0;border:0;border-radius:0;background:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}.finder-entries.lines a.finder-entry{color:#174b83!important;text-decoration:underline!important;text-underline-offset:2px}.finder-entries.lines a.finder-entry:hover{background:transparent;color:#0f3158!important}.finder-entry .line-label{display:none}.finder-entries.lines .field{display:none}.finder-entries.lines .line-label{display:inline;font-weight:400}.finder-entries.lines img{display:none}.finder-entries.lines .finder-entry::after{display:none}
   `;
   function emptyState({scanning=false,outOfStock=false}={}) {
@@ -164,10 +167,27 @@ globalThis.EbayCards = (() => {
       card.className='listing-content';wrapper.append(card);card=wrapper;
     }
     const share = globalThis.EbayShare?.button(row,format,options.url);
+    const cacheActions=card.querySelector('.listing-cache-actions');
+    const footer=document.createElement('div');footer.className='finder-entry-actions';
+    if(cacheActions)footer.append(cacheActions);
     if (share) {
-      const action=document.createElement('span');action.className='finder-share-action';action.append(share);card.append(action);
+      const action=document.createElement('span');action.className='finder-share-action';action.append(share);footer.append(action);
     }
-    if(options.photoDetail) return card;
+    if(options.photoDetail) {
+      card.classList.toggle('finder-full-details',true);
+      if(cacheActions||share)card.append(footer);
+      return card;
+    }
+    let tileInfo;
+    if(!row.hiddenPreview) {
+      const summary=document.createElement('div');summary.className='finder-tile-summary';
+      const value=document.createElement('span');value.className='finder-tile-value';
+      tileInfo=document.createElement('button');tileInfo.type='button';tileInfo.className='tile-info';tileInfo.textContent='ⓘ';
+      tileInfo.setAttribute('aria-label',`Show all details: ${row.label||row.title||'listing'}`);tileInfo.setAttribute('aria-haspopup','dialog');tileInfo.setAttribute('aria-expanded','false');
+      summary.append(value,tileInfo);card.append(summary);
+      updateSort(card,'total');
+    }
+    if(cacheActions||share)card.append(footer);
     const link=card.querySelector('.listing-content');
     if(link) link.setAttribute('aria-label',`Open ${row.title||'listing'}: ${row.label||''}`);
     if(!card.querySelector('img')&&!card.querySelector('.finder-image')) {
@@ -176,7 +196,7 @@ globalThis.EbayCards = (() => {
     const info=document.createElement('button');info.type='button';info.className='photo-info';info.textContent='ⓘ';
     info.setAttribute('aria-label',`Show details: ${row.label||row.title||'listing'}`);info.setAttribute('aria-haspopup','dialog');info.setAttribute('aria-expanded','false');
     let returningFocus=false;
-    function show() {
+    function show(trigger=info) {
       if(activePhotoPanel?.target===card) return;
       closePhotoPanel();activeTooltip?.();
       const root=card.getRootNode(),popup=document.createElement('div');popup.className='finder-photo-details';popup.setAttribute('popover','manual');popup.setAttribute('role','dialog');popup.setAttribute('aria-label','Listing details and price calculations');
@@ -186,40 +206,55 @@ globalThis.EbayCards = (() => {
       updateHidden(details,photoHidden.get(card)||0);
       const sourceButtons=card.querySelectorAll('.listing-cache-actions button'),detailButtons=details.querySelectorAll('.listing-cache-actions button');
       detailButtons.forEach((button,index)=>{button.disabled=sourceButtons[index]?.disabled||false;});
-      popup.append(close,details);root.append(popup);popup.showPopover();info.setAttribute('aria-expanded','true');
-      const rect=info.getBoundingClientRect(),bounds=popup.getBoundingClientRect();
+      popup.append(close,details);root.append(popup);popup.showPopover();trigger.setAttribute('aria-expanded','true');
+      const rect=trigger.getBoundingClientRect(),bounds=popup.getBoundingClientRect();
       popup.style.left=`${Math.max(8,Math.min(rect.left,innerWidth-bounds.width-8))}px`;
       popup.style.top=`${Math.max(8,Math.min(rect.bottom+6,innerHeight-bounds.height-8))}px`;
       function hide() {
-        activeTooltip?.();popup.remove();info.setAttribute('aria-expanded','false');
+        activeTooltip?.();popup.remove();trigger.setAttribute('aria-expanded','false');
         root.removeEventListener('pointerdown',outside,true);root.removeEventListener('keydown',escape);window.removeEventListener('resize',hide);
         if(activePhotoPanel?.target===card) activePhotoPanel=undefined;
       }
       function outside(event) {
         const path=event.composedPath();
-        if(!path.includes(info)&&!path.includes(popup)&&!path.some(node=>(node.classList?.contains('finder-tooltip') || node.classList?.contains('finder-share-popover')))) hide();
+        if(!path.includes(trigger)&&!path.includes(popup)&&!path.some(node=>(node.classList?.contains('finder-tooltip') || node.classList?.contains('finder-share-popover')))) hide();
       }
-      function escape(event) {if(event.key==='Escape'&&!event.defaultPrevented) {event.preventDefault();event.stopPropagation();hide();returningFocus=true;info.focus();returningFocus=false;}}
-      close.addEventListener('click',()=>{hide();returningFocus=true;info.focus();returningFocus=false;});root.addEventListener('pointerdown',outside,true);root.addEventListener('keydown',escape);window.addEventListener('resize',hide);
+      function escape(event) {if(event.key==='Escape'&&!event.defaultPrevented) {event.preventDefault();event.stopPropagation();hide();returningFocus=true;trigger.focus();returningFocus=false;}}
+      close.addEventListener('click',()=>{hide();returningFocus=true;trigger.focus();returningFocus=false;});root.addEventListener('pointerdown',outside,true);root.addEventListener('keydown',escape);window.addEventListener('resize',hide);
       activePhotoPanel={target:card,popup,close:hide};
     }
-    info.addEventListener('pointerenter',show);info.addEventListener('focus',()=>{if(!returningFocus)show();});
+    info.addEventListener('pointerenter',()=>show(info));info.addEventListener('focus',()=>{if(!returningFocus)show();});
     info.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();show();activePhotoPanel?.popup.querySelector('.photo-details-close')?.focus();});
+    if(tileInfo)tileInfo.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();show(tileInfo);activePhotoPanel?.popup.querySelector('.photo-details-close')?.focus();});
     card.append(info);return card;
   }
   globalThis.EbayRuntime?.onDispose?.(closePhotoPanel);
+  function updateSort(item,key='total') {
+    key=['amount','postage'].includes(key)?'total':key;
+    const fields=[...item.querySelectorAll('[data-sort-field]')];
+    for(const field of fields)field.classList.toggle('sort-active',field.dataset.sortField===key||field.dataset.sortAlias===key);
+    const summary=item.querySelector('.finder-tile-summary');
+    if(!summary)return;
+    const value=summary.querySelector('.finder-tile-value');
+    const identity=key==='title'||key==='label';
+    summary.classList.toggle('identity-sort',identity);value.hidden=identity;
+    const selected=fields.find(field=>field.classList.contains('field')&&(field.dataset.sortField===key||field.dataset.sortAlias===key));
+    const labels={total:'Individual purchase',spool:'Bulk purchase*',average:'Mixed bulk average'};
+    value.textContent=identity?'':selected?.dataset.summaryText||`${labels[key]||'Price'}: Unknown`;
+  }
   const averageStates = new WeakMap();
   function updateAverage(item,average,format,sortKey) {
     photoAverages.set(item,{average,format,sortKey});
     const signature = JSON.stringify(average ?? null);
-    if (averageStates.get(item) === signature) return;
+    if (averageStates.get(item) === signature) {updateSort(item,sortKey);return;}
     averageStates.set(item,signature);
     item.querySelector('.average-price')?.remove();
     item.querySelector('.average-compact')?.remove();
-    if(!average)return;
+    if(!average){updateSort(item,sortKey);return;}
     const field=document.createElement('span');field.className='field average-price';field.dataset.sortField='average';field.classList.toggle('sort-active',sortKey==='average');
     const money=amount=>format({amount,currency:average.currency,approximate:average.approximate});
     const priceText = `${money(average.amount)}${average.offer ? `/item (${average.offer.quantity}-item offer)` : ''}${average.shippingUnknown||average.offer?.shippingUnknown ? ' ⚠' : ''}`;
+    field.dataset.summaryText=`Mixed bulk average: ${priceText} ⚗`;
     field.append(document.createTextNode(`Mixed bulk average: ${priceText} `));
 
     const marker=document.createElement('span');marker.className='experimental-marker';
@@ -255,6 +290,7 @@ globalThis.EbayCards = (() => {
     if(total)total.after(field);else item.append(field);
     const compact=item.querySelector('.line-label');
     if(compact){const part=document.createElement('span');part.className='line-part average-compact';part.dataset.sortField='average';part.classList.toggle('sort-active',sortKey==='average');part.textContent=` → Mixed bulk average: ${priceText} ⚗`;compact.append(part);tooltip(part,details); }
+    updateSort(item,sortKey);
   }
   function controls(root,keys,onSort,onFiltersToggle) {
     const style = document.createElement('style'); style.textContent=css; root.append(style);
@@ -361,7 +397,7 @@ globalThis.EbayCards = (() => {
     });
     return (key,ascending)=>{
       sort.value=`${key}:${ascending}`;
-      for(const field of root.querySelectorAll('.finder-entry [data-sort-field]'))field.classList.toggle('sort-active',field.dataset.sortField===key || field.dataset.sortAlias===key);
+      for(const item of root.querySelectorAll('.finder-entry'))updateSort(item,key);
     };
   }
   function entry(row,format,{search=false,url,select,clearCache,refresh,hideListing,photoDetail=false}={}){
@@ -400,7 +436,7 @@ globalThis.EbayCards = (() => {
       }
     } catch { /* Retain the placeholder for malformed image URLs. */ }}
     const fields=[];
-    function field(label,value,tooltip,estimate=false){if(!value)return;const span=document.createElement('span');span.className='field'+(estimate?' estimate':'');span.dataset.sortField=({'Listing':'title','Variant':'label','Individual purchase':'total','Bulk purchase*':'spool'})[label]||'';if(row.singleItem&&label==='Listing')span.dataset.sortAlias='label';span.textContent=`${label}: ${value}`;fields.push(span.textContent+(tooltip&&tooltip!==span.textContent?`\n${tooltip}`:''));if(tooltip)EbayCards.tooltip(span,tooltip);item.append(span);}
+    function field(label,value,tooltip,estimate=false){if(!value)return;const span=document.createElement('span');span.className='field'+(['Listing','Variant'].includes(label)?' identity-field':'')+(estimate?' estimate':'');span.dataset.sortField=({'Listing':'title','Variant':'label','Individual purchase':'total','Bulk purchase*':'spool'})[label]||'';if(row.singleItem&&label==='Listing')span.dataset.sortAlias='label';span.textContent=`${label}: ${value}`;span.dataset.summaryText=span.textContent;fields.push(span.textContent+(tooltip&&tooltip!==span.textContent?`\n${tooltip}`:''));if(tooltip)EbayCards.tooltip(span,tooltip);item.append(span);}
     if(search||row.singleItem)field('Listing',row.title||row.label);
     if(!row.singleItem)field('Variant',row.label);
     if(row.isAuction)field('Sale type','Auction — current bid; final price may change');
@@ -495,5 +531,5 @@ globalThis.EbayCards = (() => {
     root.querySelector('.finder-toggle').setAttribute('aria-expanded', String(expanded));
   }
 
-  return {closeTooltip:()=>{globalThis.EbayShare?.close();activeTooltip?.();closePhotoPanel();},emptyState, controls, entry, updateHidden, showEntries, setFiltersExpanded, tooltip, searchHelp, updateAverage};
+  return {closeTooltip:()=>{globalThis.EbayShare?.close();activeTooltip?.();closePhotoPanel();},emptyState, controls, entry, updateSort, updateHidden, showEntries, setFiltersExpanded, tooltip, searchHelp, updateAverage};
 })();
