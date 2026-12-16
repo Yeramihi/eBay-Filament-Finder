@@ -31,8 +31,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       const tabs=await chrome.tabs.query({url:['https://*.ebay.co.uk/*','https://*.ebay.com/*']});
       await Promise.allSettled(tabs.map(tab=>chrome.tabs.sendMessage(tab.id,{type:'finder-ai-terminated'})));
       const result=await EbayShareAttributes.terminateAll();
-      const listing=/^https:\/\/(?:www\.)?ebay\.(?:co\.uk|com)\/itm\//.test(sender.url||'')?sender.url:null;
-      await EbayListingCache.resetAiWork(listing);return {...result,restartedListing:!!listing};
+      await EbayListingCache.resetAiWork();return result;
     })().then(respond,error=>respond({error:error.message}));return true;
   }
   /* DEV_ONLY_END */
@@ -142,7 +141,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       if(message.filamentVerified!==true && message.manuallyIncluded!==true) return {saved:false,irrelevant:true};
       // An explicitly opened listing is fresh even if eBay omits stock for a
       // variant. Preserve that unknown status rather than retaining old data.
-      const result=await EbayListingCache.refreshFromPage(url,message.rows.map(row=>({...row,filamentVerified:message.filamentVerified===true,manuallyIncluded:message.manuallyIncluded===true})),message.baseline,Number.isFinite(message.pageOpenedAt) ? message.pageOpenedAt : Date.now());
+      const result=await EbayListingCache.refreshFromPage(url,message.rows.map(row=>({...row,filamentVerified:message.filamentVerified===true,manuallyIncluded:message.manuallyIncluded===true})),message.baseline,Number.isFinite(message.pageOpenedAt) ? message.pageOpenedAt : Date.now(),Array.isArray(message.analysisRows)?message.analysisRows:null);
       return result.persisted ? {saved:true,fetchedAt:result.fetchedAt,priceChanges:result.priceChanges,superseded:result.superseded===true} : {saved:false,error:result.cacheError,priceChanges:result.priceChanges};
     })().then(respond,error=>respond({saved:false,error:error.message}));
     return true;

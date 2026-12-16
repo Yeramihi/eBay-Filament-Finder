@@ -58,13 +58,14 @@ The original import was version 1.3, preserved by tag `v1.3`. Version branches f
 
 Settings → **AI analysis limits** controls records per request and parallel
 sessions separately for Scan, Cache catch-up, Filtered results, and Listing page.
-Changes apply to newly queued work. Newly opened listing pages take priority
+Changes apply to newly queued work. Listing visits cache all fresh variants, but
+queue AI analysis only for variants matching the restored filter. Newly opened listing pages take priority
 over older listing batches waiting for a session; running requests finish first.
 
 The unpacked development manifest has a version name ending in `-dev`:
 - **Terminate all AI sessions (dev)** beside the analysis status aborts session
-  creation, destroys tracked sessions, cancels waiting work, and immediately allows new sessions. On a listing page it restarts analysis
-  for that listing after clearing the old backlog.
+  creation, destroys tracked sessions, cancels waiting work, and immediately allows new sessions. It does not restart the cancelled listing; opening or reloading a listing starts
+  fresh analysis.
 - **Inspect AI (dev)** on each variant opens an independent session and shows
   its exact request, raw response, validated attributes, and timing. It never
   updates the variant or cache, and can be used after terminating queued work.

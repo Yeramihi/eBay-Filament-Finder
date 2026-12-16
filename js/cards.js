@@ -390,7 +390,7 @@ globalThis.EbayCards = (() => {
     if(chrome.runtime.getManifest().version_name?.endsWith('-dev')){
       const stopAI=document.createElement('button');stopAI.type='button';stopAI.className='finder-button';
       stopAI.textContent='Terminate all AI sessions (dev)';
-      stopAI.title='Cancel existing sessions and queued work. On a listing page, immediately restart analysis for this listing.';
+      stopAI.title='Cancel existing sessions and queued work. Open or reload a listing to start fresh analysis.';
       analysisStatus.after(stopAI);
       stopAI.addEventListener('click',async()=>{
         root.dispatchEvent(new Event('finder-ai-terminated'));

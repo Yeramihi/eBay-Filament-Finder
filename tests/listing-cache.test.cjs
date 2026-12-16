@@ -130,15 +130,26 @@ test('filtered processing preserves cross-listing display order and reuses its d
   assert.equal(created,1);
   assert.equal((await h.api.get(url)).rows[0].packWeightKg,10);
 });
-test('clearing AI work restarts the current listing even when it was already queued and enriched',async()=>{
+test('termination does not restart a cancelled listing during hydration, but a new visit can start',async()=>{
   const calls=[];
   const h=setup({}, {enrich:async(rows,onRow,options)=>{calls.push({rows,options});}});
   const opened=Date.UTC(2026,11,16);
-  await h.api.refreshFromPage(url,[{...row,id:'1',title:'SUNLU'}],null,opened);
+  const rows=[{...row,id:'1',title:'SUNLU'}];
+  await h.api.refreshFromPage(url,rows,null,opened);
   assert.equal(calls.length,1);
-  await h.api.resetAiWork(url);
-  assert.equal(calls.length,2);
-  assert.equal(calls[1].options.force,true);
-  assert.equal(calls[1].options.mode,'listing');
-  assert.ok(calls[1].options.queueId);
+  await h.api.resetAiWork();
+  assert.equal(calls.length,1);
+  await h.api.refreshFromPage(url,rows,null,opened);
+  assert.equal(calls.length,1,'hydration must not restart a cancelled visit');
+  await h.api.refreshFromPage(url,rows,null,opened+1000);
+  assert.equal(calls.length,2,'a new visit is allowed to start');
+});
+test('listing reload caches every variant but only queues variants matching the restored filter',async()=>{
+  const calls=[];
+  const h=setup({}, {enrich:async(rows,onRow,options)=>calls.push({rows,options})});
+  const rows=[{...row,id:'1',label:'TPU Black'},{...row,id:'2',label:'TPU White'},{...row,id:'3',label:'PLA Red'}];
+  await h.api.refreshFromPage(url,rows,null,Date.UTC(2026,11,16),rows.slice(0,2).map(({id,label})=>({id,label})));
+  assert.equal((await h.api.get(url)).rows.length,3);
+  assert.equal(calls.length,1);
+  assert.deepEqual(calls[0].rows.map(row=>row.id),['1','2']);
 });

@@ -23,6 +23,7 @@
   let manuallyOpened=false, cacheSuppressed=false;
   EbayDock.setAutoCollapsed(!filamentRelevant);
   let comparisonBaseline;
+  let listingAnalysisQuery='';
   try {
     const id=location.pathname.match(/\/itm\/(?:[^/]+\/)?(\d+)/)?.[1];
     const response=id&&await EbayRuntime.sendMessage({type:'finder-cache-read',urls:[location.origin+'/itm/'+id]});
@@ -279,6 +280,7 @@
       render();
     });
     function updateFilter() {
+      listingAnalysisQuery=input.value;
       filters = EbayVariants.terms(input.value);
       render();
     }
@@ -301,7 +303,8 @@
     EbayDock.ready.then(saved => {
       input.value = saved.query || "";
       syncClear();
-      filters = EbayVariants.terms(saved.appliedQuery ?? input.value);
+      listingAnalysisQuery=saved.appliedQuery??input.value;
+      filters = EbayVariants.terms(listingAnalysisQuery);
       render();
     });
     function applySavedSort(saved) {
@@ -414,7 +417,8 @@
     candidate.attempts++;
     let saved=false;
     try {
-      const response=await EbayRuntime.sendMessage({type:'finder-cache-refresh',filamentVerified:filamentRelevant,manuallyIncluded:manuallyOpened,rows:candidate.rows,baseline:comparisonBaseline,pageOpenedAt});
+      await EbayDock.ready;
+      const response=await EbayRuntime.sendMessage({type:'finder-cache-refresh',filamentVerified:filamentRelevant,manuallyIncluded:manuallyOpened,rows:candidate.rows,analysisRows:candidate.rows.filter(row=>EbayVariants.matches(row.label,EbayVariants.terms(listingAnalysisQuery))).map(({id,label})=>({id,label})),baseline:comparisonBaseline,pageOpenedAt});
       // Always compare with the cache captured when this document opened, not
       // with an intermediate write caused by eBay's own page hydration.
       reportedPriceChanges.clear();

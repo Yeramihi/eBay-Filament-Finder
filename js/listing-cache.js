@@ -152,13 +152,16 @@ globalThis.EbayListingCache = (() => {
   const getAll=async origin=>{const items=await serial(()=>readAll(origin));return items;};
   const getIndex=origin=>serial(()=>readAll(origin,true));
   const put=async(value,rows)=>enrichLater(value,await serial(()=>write(value,rows)));
-  const refreshFromPage=async(value,rows,baseline,pageOpenedAt)=>{
+  const refreshFromPage=async(value,rows,baseline,pageOpenedAt,analysisRequests=null)=>{
+    const generation=globalThis.EbayShareAttributes?.getStatus?.().generation;
     const result=await serial(()=>refresh(value,rows,baseline,pageOpenedAt));
+    if(generation!==globalThis.EbayShareAttributes?.getStatus?.().generation)return result;
     if(result.persisted&&!result.superseded) {
       const url=canonical(value);
       if(pageExtractions.get(url)!==pageOpenedAt) {
         pageExtractions.set(url,pageOpenedAt);
-        enrichLater(url,result,{force:true,isolated:true,mode:'listing',pageOpenedAt,current:()=>pageExtractions.get(url)===pageOpenedAt});
+        const selected=analysisRequests===null?result.rows:result.rows.filter(row=>analysisRequests.some(wanted=>String(wanted.id??'')===String(row.id??'')&&wanted.label===row.label));
+        enrichLater(url,{...result,rows:selected},{force:true,isolated:true,mode:'listing',pageOpenedAt,current:()=>pageExtractions.get(url)===pageOpenedAt});
       }
     }
     return result;
@@ -214,16 +217,10 @@ globalThis.EbayListingCache = (() => {
     })().finally(()=>{catchUp=null;});
     return catchUp;
   }
-  let restartSequence=0;
-  async function resetAiWork(value) {
-    pageExtractions.clear();enriching.clear();
+  async function resetAiWork() {
+    // Preserve visit markers: hydration must not restart the cancelled visit.
+    enriching.clear();
     for(const key of [...searchSessions.keys()])await releaseSearchSession(key);
-    if(!value)return;
-    const url=canonical(value),result=await serial(()=>read(url));
-    if(!result?.rows?.length)return;
-    const entry=(await chrome.storage.local.get(prefix+url))[prefix+url];
-    pageExtractions.set(url,entry.pageOpenedAt);
-    enrichLater(url,result,{force:true,isolated:true,mode:'listing',queueId:++restartSequence,pageOpenedAt:entry.pageOpenedAt,current:()=>pageExtractions.get(url)===entry.pageOpenedAt});
   }
   const remove=value=>serial(()=>chrome.storage.local.remove(prefix+canonical(value)));
   const markMissing=value=>serial(async()=>{

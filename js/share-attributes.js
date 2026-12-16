@@ -124,9 +124,9 @@ globalThis.EbayShareAttributes = (() => {
         const isolated=options.isolated===true||(mode==='scan'&&workerIndex>0);
         const process=()=>!current()?[]:runBatch(title,batch,isolated,options.session);
         const results=mode==='listing'?await listingSlot(process,priority):isolated?await process():await schedule(process);
+        if(!current())return;
         job.remaining-=batch.length;
         completedRecords+=results.length;failedRecords+=batch.length-results.length;
-        if(!current())return;
         for(const {row,attributes} of results) {
           const known=row.productAttributes||row.attributes||{};
           row.productAttributes=options.force?attributes:{...known,...attributes};
@@ -215,7 +215,7 @@ globalThis.EbayShareAttributes = (() => {
     busy=true;
     const shareJob={remaining:1,mode:'share'};analysisJobs.add(shareJob);
     activeSessions++;activeRecords++;
-    const began=now(),reused=!!scanSession;
+    const generation=epoch,began=now(),reused=!!scanSession;
     let ready=began,promptDone=began;
     try {
       const active=await startSession();
@@ -226,7 +226,7 @@ globalThis.EbayShareAttributes = (() => {
       const attributes=validate(JSON.parse(output),title,variant);
       completedRecords++;
       return {state:'available',attributes};
-    } catch(error) {failedRecords++;scanSession=null;return {state:'failed',attributes:null,errorName:String(error?.name||'Error'),errorMessage:String(error?.message||'Extraction failed').slice(0,300)};}
+    } catch(error) {if(generation===epoch)failedRecords++;scanSession=null;return {state:'failed',attributes:null,errorName:String(error?.name||'Error'),errorMessage:String(error?.message||'Extraction failed').slice(0,300)};}
     finally {
       activeSessions--;activeRecords--;analysisJobs.delete(shareJob);
       lastTiming={sessionReused:reused,sessionWaitMs:Math.round(ready-began),inferenceMs:Math.round(promptDone>ready?promptDone-ready:0),totalMs:Math.round(now()-began),inputCharacters:title.length+variant.length};

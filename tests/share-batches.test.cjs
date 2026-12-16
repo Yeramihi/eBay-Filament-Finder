@@ -168,3 +168,26 @@ test('terminate cancels old work and permits a new scan session immediately',asy
   assert.ok(await api.startScanSession());
   assert.equal(controllers.length,2);
 });
+test('terminate a 209-variant listing cancels 200 running requests and 9 queued without failure inflation',async()=>{
+  let creates=0;
+  const context={AbortController,LanguageModel:{availability:async()=>'available',create:async options=>{
+    creates++;
+    return {destroy(){},prompt:async()=>new Promise((resolve,reject)=>{
+      options.signal.addEventListener('abort',()=>reject(Error('Aborted')),{once:true});
+    })};
+  }}};
+  vm.runInNewContext(fs.readFileSync(__dirname+'/../js/share-attributes.js','utf8'),context);
+  const api=context.EbayShareAttributes;
+  const rows=Array.from({length:209},(_,id)=>({id,title:'JAYO PLA PETG TPU 500G',label:'Variant '+id}));
+  const work=api.enrich(rows,async()=>{},{force:true,isolated:true});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(api.getStatus().activeSessions,200);
+  assert.equal(api.getStatus().outstandingRecords,209);
+  await api.terminateAll();await work;
+  assert.equal(creates,200);
+  assert.equal(api.getStatus().activeSessions,0);
+  assert.equal(api.getStatus().outstandingRecords,0);
+  assert.equal(api.getStatus().failedRecords,0);
+  assert.ok(await api.startScanSession());
+  assert.equal(creates,201);
+});
