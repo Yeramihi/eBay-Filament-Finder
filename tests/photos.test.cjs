@@ -53,9 +53,16 @@ test('photo details preserve listing-wide actions and close when virtual tiles a
   const {root,api}=setup();let hidden;
   const row={url:'https://www.ebay.co.uk/itm/123',title:'Filament',label:'PLA',inStock:true,amount:10,currency:'GBP',postage:0,total:10};
   const card=api.entry(row,r=>'£'+r.amount,{search:true,hideListing:days=>hidden=days,clearCache(){},refresh(){}});root.append(card);
+  const duration=card.querySelector('.hide-duration');duration.value='7';duration.fire('change');
+  assert.match(card.querySelector('[data-action="visibility"]').attrs['aria-label'],/Hide from results for 1 week/);
+  const group=card.querySelector('.finder-hide-controls');
+  assert.equal(group.children[0].tagName,'LABEL');assert.equal(group.children[0].children.at(-1),duration);assert.equal(group.children[1].textContent,'Hide');
   card.querySelector('.photo-info').fire('click');const parent=root.querySelector('.finder-photo-details');
   assert.ok(parent.querySelector('.listing-cache-actions'));
-  parent.querySelector('[data-action="visibility"]').fire('click');assert.equal(hidden,30);
+  assert.equal(parent.querySelector('.hide-duration').value,'7');
+  parent.querySelector('[data-action="visibility"]').fire('click');assert.equal(hidden,7);
+  api.updateHidden(card,Date.now()+86400000);assert.equal(card.querySelector('.hide-duration-label').hidden,true);assert.equal(card.querySelector('[data-action="visibility"]').textContent,'Unhide');
+  api.updateHidden(card,0);assert.equal(card.querySelector('.hide-duration-label').hidden,false);
   api.closeTooltip();assert.equal(root.querySelector('.finder-photo-details'),null);
 });
 

@@ -38,6 +38,7 @@ globalThis.EbayCards = (() => {
     .hidden-help{font:11px/1.4 system-ui;color:#64748b;margin:6px 0}
     .hidden-until{display:block;font:11px/1.4 system-ui;color:#64748b;white-space:normal}
     .hide-duration{font:11px/1.4 system-ui;max-width:85px;padding:2px;border:1px solid #aab7c7;border-radius:4px;background:#fff;color:#17365d}
+    .finder-hide-controls{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;max-width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc}.hide-duration-label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0;font:600 11px/1.4 system-ui;color:#52667b}.hide-duration-label[hidden]{display:none!important}
     .listing-cache-actions[hidden]{display:none!important}
     .listing-cache-actions button{font:11px/1.4 system-ui;padding:2px 6px;border:1px solid #aab7c7;border-radius:4px;background:#f4f7fb;color:#17365d;cursor:pointer}
     .listing-cache-actions button:disabled{opacity:.5;cursor:default}
@@ -203,6 +204,11 @@ globalThis.EbayCards = (() => {
       const close=document.createElement('button');close.type='button';close.className='photo-details-close';close.textContent='Close';
       const details=entry(row,format,{...options,photoDetail:true});
       const average=photoAverages.get(card);if(average) updateAverage(details,average.average,average.format,average.sortKey);
+      const sourceDuration=card.querySelector('.hide-duration'),detailDuration=details.querySelector('.hide-duration');
+      if(sourceDuration&&detailDuration) {
+        detailDuration.value=sourceDuration.value;
+        detailDuration.addEventListener('change',()=>{sourceDuration.value=detailDuration.value;updateHidden(card,photoHidden.get(card)||0);});
+      }
       updateHidden(details,photoHidden.get(card)||0);
       const sourceButtons=card.querySelectorAll('.listing-cache-actions button'),detailButtons=details.querySelectorAll('.listing-cache-actions button');
       detailButtons.forEach((button,index)=>{button.disabled=sourceButtons[index]?.disabled||false;});
@@ -487,10 +493,15 @@ globalThis.EbayCards = (() => {
         duration.setAttribute('aria-label',`Hide duration: ${row.title||'listing'}`);
         for(const [days,label] of [[1,'1 day'],[7,'1 week'],[30,'1 month']]) duration.append(new Option(label,String(days)));
         duration.value='30';
-        const button=document.createElement('button');button.type='button';button.dataset.action='visibility';
+        const group=document.createElement('span');group.className='finder-hide-controls';
+        const label=document.createElement('label');label.className='hide-duration-label';label.append(document.createTextNode('Hide for'),duration);
+        const button=document.createElement('button');button.type='button';button.dataset.action='visibility';button.textContent='Hide';
         button.dataset.listingTitle=row.title||'listing';
+        button.setAttribute('aria-label',`Hide from results for 1 month: ${button.dataset.listingTitle}`);
+        button.title='Hide this entire listing for the selected duration. This does not change its cache lifetime.';
+        duration.addEventListener('change',()=>updateHidden(wrapper,photoHidden.get(wrapper)||0));
         button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();hideListing(Number(duration.value));});
-        actions.append(button,duration);
+        group.append(label,button);actions.append(group);
       }
       const until=document.createElement('small');until.className='hidden-until';until.hidden=true;
       wrapper.append(item,actions,until);
@@ -502,10 +513,13 @@ globalThis.EbayCards = (() => {
     photoHidden.set(entry,expiresAt);
     const button=entry.querySelector('[data-action="visibility"]');
     if(!button) return;
-    const label=expiresAt ? 'Unhide' : 'Hide from results';
-    button.textContent=label;button.setAttribute('aria-label',`${label}: ${button.dataset.listingTitle}`);
-    button.title=expiresAt ? 'Restore all variants of this listing to results.' : 'Hide every variant of this listing for the selected duration (1 month = 30 days).';
     const duration=entry.querySelector('.hide-duration');
+    const period=({'1':'1 day','7':'1 week','30':'1 month (30 days)'})[duration?.value]||'1 month (30 days)';
+    button.textContent=expiresAt ? 'Unhide' : 'Hide';
+    button.setAttribute('aria-label',`${expiresAt ? 'Unhide' : `Hide from results for ${period}`}: ${button.dataset.listingTitle}`);
+    button.title=expiresAt ? 'Restore all variants of this listing to results.' : `Hide every variant of this listing for ${period}. This does not change its cache lifetime.`;
+    const durationLabel=entry.querySelector('.hide-duration-label');
+    if(durationLabel)durationLabel.hidden=!!expiresAt;
     if(duration) duration.hidden=!!expiresAt;
     const note=entry.querySelector('.hidden-until');
     if(note) {note.hidden=!expiresAt;note.textContent=expiresAt ? `Hidden until ${new Date(expiresAt).toLocaleString()}` : '';}
