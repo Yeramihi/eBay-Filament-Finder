@@ -37,7 +37,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         await chrome.tabs.create({url:chrome.runtime.getURL('html/share-ai-setup.html')});
         return {opened:true};
       }
-      if(typeof message.title!=='string'||typeof message.variant!=='string'||message.title.length>2000||message.variant.length>3000)throw new Error('Invalid product description.');
+      if(typeof message.title!=='string'||typeof message.variant!=='string'||message.title.length>2000||message.variant.length>3000)throw new Error('Invalid listing title or selected variant.');
       return EbayShareAttributes.extract(message.title,message.variant,message.needed!==false);
     })().then(respond,()=>respond({state:'unavailable',attributes:null}));
     return true;
