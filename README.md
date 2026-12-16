@@ -53,3 +53,28 @@ The manifest includes access to eBay’s separate description host (`*.ebaydesc.
 ## History and workflow
 
 The original import was version 1.3, preserved by tag `v1.3`. Version branches follow `work/<version>` and start from the latest `origin/main`; see `AGENTS.md` for standing commit and synchronisation instructions.
+
+### AI processing settings and development tools
+
+Settings → **AI analysis limits** controls records per request and parallel
+sessions separately for Scan, Cache catch-up, Filtered results, and Listing page.
+Changes apply to newly queued work. Newly opened listing pages take priority
+over older listing batches waiting for a session; running requests finish first.
+
+The unpacked development manifest has a version name ending in `-dev`:
+- **Terminate all AI sessions (dev)** beside the analysis status aborts session
+  creation, destroys tracked sessions, cancels waiting work, and pauses analysis
+  until the extension is reloaded.
+- **Inspect AI (dev)** on each variant opens an independent session and shows
+  its exact request, raw response, validated attributes, and timing. It never
+  updates the variant or cache, and can be used after terminating queued work.
+
+Before publishing, create the extension archive with:
+
+```sh
+python3 scripts/package.py /path/to/ebay-filament-finder.zip
+```
+
+This strips development-only controls and message handlers and removes the
+development version name. Do not use Chrome's generic Pack extension command
+or zip the working folder directly for a store submission.

@@ -158,7 +158,7 @@ globalThis.EbayListingCache = (() => {
       const url=canonical(value);
       if(pageExtractions.get(url)!==pageOpenedAt) {
         pageExtractions.set(url,pageOpenedAt);
-        enrichLater(url,result,{force:true,isolated:true,concurrency:200,batchSize:1,pageOpenedAt,current:()=>pageExtractions.get(url)===pageOpenedAt});
+        enrichLater(url,result,{force:true,isolated:true,mode:'listing',pageOpenedAt,current:()=>pageExtractions.get(url)===pageOpenedAt});
       }
     }
     return result;
@@ -182,18 +182,22 @@ globalThis.EbayListingCache = (() => {
     return {completed};
   }
   const searchSessions=new Map();
-  async function releaseSearchSession(id){const pending=searchSessions.get(id);searchSessions.delete(id);try{await (await pending)?.destroy?.();}catch{}}
+  async function releaseSearchSession(id){const pending=searchSessions.get(id);searchSessions.delete(id);try{const active=await pending;if(EbayShareAttributes.releaseSession)await EbayShareAttributes.releaseSession(active);else await active?.destroy?.();}catch{}}
   async function enrichVisible(requests,scope='default') {
+    if(EbayShareAttributes.getStatus?.().stopped)return {stopped:true};
+    const config=(await EbayShareAttributes.getLimits()).search;
+    requests=requests.slice(0,config.records*config.sessions);
     const items=await serial(()=>readMany(requests.map(row=>row.url)));
     const records=requests.flatMap(wanted=>{
       const item=items.find(item=>item.url===canonical(wanted.url));
       const row=item?.rows?.find(row=>String(row.id??'')===String(wanted.id??'')&&row.label===wanted.label);
       return row?[{...row,url:item.url}]:[];
     });
+    if(config.sessions>1)return processRecords(records,{mode:'search'});
     if(!searchSessions.has(scope))searchSessions.set(scope,EbayShareAttributes.newSession());
     const active=await searchSessions.get(scope);
     if(!active){searchSessions.delete(scope);return {completed:0};}
-    const result=await processRecords(records.slice(0,10),{session:active});
+    const result=await processRecords(records,{session:active,mode:'search'});
     if(!result.completed)await releaseSearchSession(scope);
     return result;
   }
@@ -203,7 +207,7 @@ globalThis.EbayListingCache = (() => {
     catchUp=(async()=>{
       const items=await serial(async()=>{const groups=await Promise.all(['https://www.ebay.co.uk','https://www.ebay.com'].map(value=>readAll(value)));return groups.flat();});
       const rows=items.flatMap(item=>(item.rows||[]).map(row=>({...row,url:item.url})));
-      return processRecords(rows,{concurrency:10});
+      return processRecords(rows,{mode:'cache'});
     })().finally(()=>{catchUp=null;});
     return catchUp;
   }

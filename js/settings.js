@@ -65,6 +65,20 @@ globalThis.EbaySettings = (() => {
     root.addEventListener('keydown',escapeHelp,true);
     root.addEventListener('scroll',scrollHelp,true);
     window.addEventListener('resize',hideHelp);
+    const aiDefaults={scan:{records:10,sessions:1},cache:{records:10,sessions:10},search:{records:10,sessions:1},listing:{records:1,sessions:200}};
+    let aiLimits=JSON.parse(JSON.stringify(aiDefaults));
+    const aiInputs=[...root.querySelectorAll('[data-ai-mode]')];
+    function showAiLimits(value){
+      aiLimits=Object.fromEntries(Object.entries(aiDefaults).map(([mode,defaults])=>[mode,{...defaults,...value?.[mode]}]));
+      for(const input of aiInputs)input.value=aiLimits[input.dataset.aiMode][input.dataset.aiField];
+    }
+    EbayRuntime.local.get('finder:ai:limits').then(saved=>showAiLimits(saved['finder:ai:limits']));
+    for(const input of aiInputs)input.addEventListener('change',()=>{
+      if(!input.reportValidity())return;
+      aiLimits[input.dataset.aiMode][input.dataset.aiField]=Number(input.value);
+      save({'finder:ai:limits':aiLimits});
+    });
+    chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes['finder:ai:limits'])showAiLimits(changes['finder:ai:limits'].newValue);});
     const side = root.getElementById('side');
     const width = root.getElementById('width');
     const display = root.getElementById('display');
@@ -223,7 +237,8 @@ globalThis.EbaySettings = (() => {
     root.getElementById('reset-yes').addEventListener('click', async () => {
       confirmation.close();
       preferences.disabled = scanning.disabled = reset.disabled = true;
-      const saved = await save(defaults);
+      const saved = await save({...defaults,'finder:ai:limits':aiDefaults});
+      showAiLimits(aiDefaults);
       preferences.disabled = scanning.disabled = reset.disabled = false;
       if (!saved) return;
       side.value = defaults['finder:side'];

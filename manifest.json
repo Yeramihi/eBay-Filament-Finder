@@ -91,5 +91,6 @@
         "https://*.ebay.com/*"
       ]
     }
-  ]
+  ],
+  "version_name": "1.6-dev"
 }

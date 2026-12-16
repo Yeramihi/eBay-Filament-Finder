@@ -1,6 +1,30 @@
 // Local attribute extraction with a reusable scan session and isolated processing sessions.
 globalThis.EbayShareAttributes = (() => {
   'use strict';
+  const defaultLimits={scan:{records:10,sessions:1},cache:{records:10,sessions:10},search:{records:10,sessions:1},listing:{records:1,sessions:200}};
+  let limits=JSON.parse(JSON.stringify(defaultLimits)),epoch=0,stopped=false,jobSequence=0;
+  const ownedSessions=new Set(),creationControllers=new Map();
+  async function getLimits() {
+    const saved=await globalThis.chrome?.storage?.local?.get?.('finder:ai:limits');
+    const stored=saved?.['finder:ai:limits']||{};
+    limits=Object.fromEntries(Object.entries(defaultLimits).map(([mode,value])=>[mode,{
+      records:Number.isInteger(stored[mode]?.records)&&stored[mode].records>=1&&stored[mode].records<=100?stored[mode].records:value.records,
+      sessions:Number.isInteger(stored[mode]?.sessions)&&stored[mode].sessions>=1&&stored[mode].sessions<=200?stored[mode].sessions:value.sessions
+    }]));
+    return limits;
+  }
+  async function terminateAll() {
+    stopped=true;epoch++;scanSession=null;
+    for(const item of [...urgent.splice(0),...background.splice(0)])item.resolve([]);
+    for(const item of listingWaiters.splice(0))item.resolve([]);
+    for(const controller of creationControllers.values())controller?.abort();
+    creationControllers.clear();
+    const sessions=[...ownedSessions];ownedSessions.clear();
+    analysisJobs.clear();
+    await Promise.allSettled(sessions.map(active=>Promise.resolve().then(()=>active.destroy())));
+    return {terminated:sessions.length};
+  }
+  function resume(){stopped=false;}
   const keys=['brand','filamentType','colour','spoolWeight'];
   const options={expectedInputs:[{type:'text',languages:['en']}],expectedOutputs:[{type:'text',languages:['en']}]};
   const schema={type:'object',additionalProperties:false,properties:Object.fromEntries(keys.map(key=>[key,{type:['string','null']} ])),required:[...keys,'packQuantity']};
@@ -13,7 +37,7 @@ globalThis.EbayShareAttributes = (() => {
   const analysisJobs=new Set();
   function getStatus() {
     const outstandingRecords=[...analysisJobs].reduce((sum,job)=>sum+job.remaining,0);
-    return {activeSessions,outstandingRecords,queuedRecords:Math.max(0,outstandingRecords-activeRecords),completedRecords,failedRecords,
+    return {stopped,limits,activeSessions,outstandingRecords,queuedRecords:Math.max(0,outstandingRecords-activeRecords),completedRecords,failedRecords,
       modes:Object.fromEntries(['scan','cache','search','listing','share'].map(mode=>[mode,[...analysisJobs].filter(job=>job.mode===mode).reduce((sum,job)=>sum+job.remaining,0)]))};
   }
 
@@ -40,7 +64,7 @@ globalThis.EbayShareAttributes = (() => {
   }
   async function runBatch(title,rows,isolated=false,providedSession=null) {
     let active;
-    const batchSchema={type:'object',additionalProperties:false,properties:{variants:{type:'array',maxItems:10,items:{type:'object',additionalProperties:false,properties:{id:{type:'string'},...schema.properties},required:['id',...schema.required]}}},required:['variants']};
+    const batchSchema={type:'object',additionalProperties:false,properties:{variants:{type:'array',maxItems:rows.length,items:{type:'object',additionalProperties:false,properties:{id:{type:'string'},...schema.properties},required:['id',...schema.required]}}},required:['variants']};
     const input={listingTitle:title,variants:rows.map((row,index)=>({id:String(index),listingTitle:row.title||title,listingDescription:row.listingDescription||'',description:row.label||''}))};
     const began=now();
     activeSessions++;activeRecords+=rows.length;
@@ -64,34 +88,44 @@ globalThis.EbayShareAttributes = (() => {
       return [];
     } finally {
       activeSessions--;activeRecords-=rows.length;
-      if(isolated&&!providedSession&&active){try{await active.destroy?.();}catch{}}
+      if(isolated&&!providedSession&&active){ownedSessions.delete(active);creationControllers.delete(active);try{await active.destroy?.();}catch{}}
       globalThis.console?.info('[Filament Finder AI batch timing]',{variants:rows.length,totalMs:Math.round(now()-began)});
     }
   }
   let listingActive=0;
   const listingWaiters=[];
-  async function listingSlot(task) {
-    if(listingActive>=200)await new Promise(resolve=>listingWaiters.push(resolve));
-    else listingActive++;
-    try{return await task();}
-    finally{const next=listingWaiters.shift();if(next)next();else listingActive--;}
+  function pumpListings(){
+    listingWaiters.sort((a,b)=>b.priority-a.priority);
+    while(listingWaiters.length&&listingActive<limits.listing.sessions) {
+      const item=listingWaiters.shift();listingActive++;
+      Promise.resolve().then(item.task).then(item.resolve,item.reject).finally(()=>{listingActive--;pumpListings();});
+    }
+  }
+  function listingSlot(task,priority) {
+    return new Promise((resolve,reject)=>{listingWaiters.push({task,priority,resolve,reject});pumpListings();});
   }
   async function enrich(rows,onRow=async()=>{},options={}) {
+    if(stopped)return rows;
+    const generation=epoch,priority=++jobSequence;
+    const mode=options.mode||(options.force?'listing':options.session?'search':options.isolated?'cache':'scan');
+    const config=(await getLimits())[mode];
+    const current=()=>!stopped&&epoch===generation&&(!options.current||options.current());
     const pending=rows.filter(row=>options.force||row.productAttributesVersion!==3);
-    const size=options.batchSize===1?1:10;
-    const job={remaining:pending.length,mode:options.force?'listing':options.session?'search':options.isolated?'cache':'scan'};
+    const size=options.batchSize||config.records;
+    const job={remaining:pending.length,mode};
     analysisJobs.add(job);
     let next=0;
-    const worker=async()=>{
+    const worker=async(workerIndex)=>{
       while(next<pending.length) {
-        if(options.current&&!options.current())return;
+        if(!current())return;
         const offset=next;next+=size;
         const batch=pending.slice(offset,offset+size),title=batch[0]?.title||'';
-        const process=()=>options.current&&!options.current()?[]:runBatch(title,batch,options.isolated===true,options.session);
-        const results=options.isolated?(options.batchSize===1?await listingSlot(process):await process()):await schedule(process);
+        const isolated=options.isolated===true||(mode==='scan'&&workerIndex>0);
+        const process=()=>!current()?[]:runBatch(title,batch,isolated,options.session);
+        const results=mode==='listing'?await listingSlot(process,priority):isolated?await process():await schedule(process);
         job.remaining-=batch.length;
         completedRecords+=results.length;failedRecords+=batch.length-results.length;
-        if(options.current&&!options.current())return;
+        if(!current())return;
         for(const {row,attributes} of results) {
           const known=row.productAttributes||row.attributes||{};
           row.productAttributes=options.force?attributes:{...known,...attributes};
@@ -105,7 +139,7 @@ globalThis.EbayShareAttributes = (() => {
         }
       }
     };
-    try{await Promise.all(Array.from({length:Math.min(options.concurrency||1,200,Math.ceil(pending.length/size))},worker));}
+    try{await Promise.all(Array.from({length:Math.min(options.concurrency||config.sessions,200,Math.ceil(pending.length/size))},(_,index)=>worker(index)));}
     finally{analysisJobs.delete(job);}
     return rows;
   }
@@ -114,17 +148,31 @@ globalThis.EbayShareAttributes = (() => {
     catch {state='unavailable';}
     return state;
   }
-  async function newSession() {
-    if(await availability()!=='available')return null;
-    return LanguageModel.create({...options,initialPrompts:[{role:'system',content:instructions}]});
+  async function newSession(allowStopped=false) {
+    if((stopped&&!allowStopped)||await availability()!=='available')return null;
+    const generation=epoch,controller=globalThis.AbortController?new AbortController():null;
+    const token={};creationControllers.set(token,controller);
+    try {
+      const active=await LanguageModel.create({...options,signal:controller?.signal,initialPrompts:[{role:'system',content:instructions}]});
+      if((stopped&&!allowStopped)||epoch!==generation){await active.destroy();creationControllers.delete(token);return null;}
+      ownedSessions.add(active);
+      creationControllers.delete(token);creationControllers.set(active,controller);
+      return active;
+    } catch(error){creationControllers.delete(token);throw error;}
+  }
+  async function releaseSession(active) {
+    if(!active)return;
+    ownedSessions.delete(active);creationControllers.delete(active);
+    try{await active.destroy?.();}catch{}
   }
   async function startSession() {
+    if(stopped)return null;
     if(scanSession)return scanSession;
     if(creating)return creating;
     creating=(async()=>{
       await availability();
       if(state!=='available')return null;
-      scanSession=await LanguageModel.create({...options,initialPrompts:[{role:'system',content:instructions}]});
+      scanSession=await newSession();
       return scanSession;
     })();
     try{return await creating;}finally{creating=null;}
@@ -159,6 +207,7 @@ globalThis.EbayShareAttributes = (() => {
     return result;
   }
   async function runExtract(title,variant,needed=true) {
+    if(stopped)return {state:'stopped',attributes:null};
     if(!needed)return {state,attributes:null};
     if(busy)return {state:'busy',attributes:null};
     busy=true;
@@ -183,6 +232,26 @@ globalThis.EbayShareAttributes = (() => {
       busy=false;
     }
   }
+  /* DEV_ONLY_START */
+  async function debugAnalyze(row) {
+    const prompt=JSON.stringify({listingTitle:row.title||'',selectedVariant:row.label||'',listingDescription:row.listingDescription||''});
+    const request={system:instructions,prompt,responseConstraint:schema};
+    let active;const began=now();
+    activeSessions++;activeRecords++;
+    try{
+      active=await newSession(true);
+      if(!active)return {request,error:'Local model is not available.'};
+      const raw=await active.prompt(prompt,{responseConstraint:schema});
+      let validated=null,validationError=null;
+      try{validated=validate(JSON.parse(raw),row.title||'',row.label||'',row.listingDescription||'');}catch(error){validationError=error.message;}
+      return {request,raw,validated,validationError,elapsedMs:Math.round(now()-began)};
+    }catch(error){return {request,error:error.message,elapsedMs:Math.round(now()-began)};}
+    finally{
+      activeSessions--;activeRecords--;
+      if(active){ownedSessions.delete(active);creationControllers.delete(active);try{await active.destroy();}catch{}}
+    }
+  }
+  /* DEV_ONLY_END */
   async function download(onProgress=()=>{}) {
     const current=await availability();
     if(current==='unavailable')throw new Error('Local AI is not supported on this device.');
@@ -191,5 +260,5 @@ globalThis.EbayShareAttributes = (() => {
     state=await availability();
     return state;
   }
-  return {getStatus,availability,startSession,startScanSession:startSession,newSession,extract,download,validate,enrich,weightKg,getLastTiming:()=>lastTiming};
+  return {/* DEV_ONLY_START */debugAnalyze,/* DEV_ONLY_END */terminateAll,resume,getLimits,defaultLimits,releaseSession,getStatus,availability,startSession,startScanSession:startSession,newSession,extract,download,validate,enrich,weightKg,getLastTiming:()=>lastTiming};
 })();

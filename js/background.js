@@ -18,6 +18,18 @@ async function listingIsFilament(html, sourceTab) {
 
 let hiddenChanges=Promise.resolve();
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  /* DEV_ONLY_START */
+  if(message?.type==='finder-ai-inspect'&&sender.id===chrome.runtime.id&&chrome.runtime.getManifest().version_name?.endsWith('-dev')){
+    const row=message.row;
+    if(!row||typeof row.title!=='string'||typeof row.label!=='string'){respond({error:'Invalid variant data.'});return;}
+    EbayShareAttributes.debugAnalyze({title:row.title,label:row.label,listingDescription:typeof row.listingDescription==='string'?row.listingDescription:''}).then(respond,error=>respond({error:error.message}));
+    return true;
+  }
+
+  if(message?.type==='finder-ai-terminate'&&sender.id===chrome.runtime.id&&chrome.runtime.getManifest().version_name?.endsWith('-dev')) {
+    EbayShareAttributes.terminateAll().then(respond);return true;
+  }
+  /* DEV_ONLY_END */
   if(message?.type==='finder-ai-status'&&sender.id===chrome.runtime.id){respond(EbayShareAttributes.getStatus());return;}
   if (['finder-share-attributes','finder-share-ai-setup'].includes(message?.type) && sender.id===chrome.runtime.id) {
     (async()=>{
@@ -98,7 +110,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     return true;
   }
   if(message?.type==='finder-enrich-visible'&&sender.id===chrome.runtime.id) {
-    const requests=Array.isArray(message.rows)?message.rows.slice(0,10):[];
+    const requests=Array.isArray(message.rows)?message.rows.slice(0,20000):[];
     EbayListingCache.enrichVisible(requests,sender.tab?.id).then(respond,()=>respond({queued:false}));
     return true;
   }

@@ -13,7 +13,7 @@ function setup(reply) {
 }
 test('21 variants use 10/10/1 batches, update individually and retain pack weights',async()=>{
   const h=setup(),rows=Array.from({length:21},(_,id)=>({id,title:'SUNLU PETG Yellow 1kg 10 spools',label:'PETG Yellow'})),updates=[];
-  await h.api.enrich(rows,row=>updates.push(row.id),{force:true});
+  await h.api.enrich(rows,row=>updates.push(row.id),{force:true,batchSize:10,concurrency:1});
   assert.deepEqual(h.calls.map(c=>c.variants.length),[10,10,1]);
   assert.equal(updates.length,21);
   assert(rows.every(row=>row.packWeightKg===10));
@@ -100,7 +100,7 @@ test('analysis status reports active, queued, completed and idle work',async()=>
   })}};
   vm.runInNewContext(fs.readFileSync(__dirname+'/../js/share-attributes.js','utf8'),context);
   const api=context.EbayShareAttributes;
-  const work=api.enrich(Array.from({length:11},()=>({title:'SUNLU',label:'PETG'})),async()=>{},{isolated:true});
+  const work=api.enrich(Array.from({length:11},()=>({title:'SUNLU',label:'PETG'})),async()=>{},{isolated:true,concurrency:1});
   await new Promise(resolve=>setImmediate(resolve));
   const status=api.getStatus();
   assert.equal(status.activeSessions,1);
@@ -114,4 +114,56 @@ test('analysis status reports active, queued, completed and idle work',async()=>
   assert.equal(api.getStatus().activeSessions,0);
   assert.equal(api.getStatus().outstandingRecords,0);
   assert.equal(api.getStatus().completedRecords,11);
+});
+test('configured listing limits are used and newly opened listings take priority',async()=>{
+  const finishes=[],order=[];
+  const context={chrome:{storage:{local:{get:async()=>({'finder:ai:limits':{listing:{records:1,sessions:1}}})}}},
+    LanguageModel:{availability:async()=>'available',create:async()=>({destroy(){},prompt:async input=>{
+      const payload=JSON.parse(input.slice(input.indexOf('{"listingTitle"')));
+      order.push(payload.listingTitle);
+      await new Promise(resolve=>finishes.push(resolve));
+      return JSON.stringify({variants:[{id:'0',brand:null,filamentType:null,colour:null,spoolWeight:null,packQuantity:null}]});
+    }})}};
+  vm.runInNewContext(fs.readFileSync(__dirname+'/../js/share-attributes.js','utf8'),context);
+  const api=context.EbayShareAttributes;
+  const first=api.enrich([{title:'old',label:'A'},{title:'old',label:'B'}],async()=>{},{force:true,isolated:true});
+  await new Promise(resolve=>setImmediate(resolve));
+  const latest=api.enrich([{title:'new',label:'C'}],async()=>{},{force:true,isolated:true});
+  await new Promise(resolve=>setImmediate(resolve));
+  finishes.shift()();await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(order,['old','new']);
+  finishes.shift()();await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(order,['old','new','old']);
+  finishes.shift()();await Promise.all([first,latest]);
+});
+test('dev inspection uses its own session and never mutates the record',async()=>{
+  let created=0,destroyed=0;
+  const context={LanguageModel:{availability:async()=>'available',create:async()=>{created++;return {destroy(){destroyed++;},prompt:async()=>'{"brand":"SUNLU","packQuantity":10}'};}}};
+  vm.runInNewContext(fs.readFileSync(__dirname+'/../js/share-attributes.js','utf8'),context);
+  const row={title:'SUNLU 1kg*10',label:'PETG',productAttributesVersion:3};
+  const before=JSON.stringify(row);
+  const result=await context.EbayShareAttributes.debugAnalyze(row);
+  assert.equal(created,1);assert.equal(destroyed,1);
+  assert.equal(result.raw,'{"brand":"SUNLU","packQuantity":10}');
+  assert.equal(JSON.stringify(row),before);
+  assert.equal(JSON.parse(result.request.prompt).listingTitle,row.title);
+});
+test('terminate aborts active creation and cancels queued work without restarting',async()=>{
+  const controllers=[],started=[];
+  const context={AbortController,LanguageModel:{availability:async()=>'available',create:async options=>{
+    controllers.push(options.signal);
+    await new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(Error('Aborted'))));
+    started.push(true);
+  }}};
+  vm.runInNewContext(fs.readFileSync(__dirname+'/../js/share-attributes.js','utf8'),context);
+  const api=context.EbayShareAttributes;
+  const work=api.enrich([{title:'A',label:'A'},{title:'B',label:'B'}],async()=>{},{force:true,isolated:true,concurrency:1,batchSize:1});
+  await new Promise(resolve=>setImmediate(resolve));
+  await api.terminateAll();await work;
+  assert.equal(controllers.length,1);assert.equal(controllers[0].aborted,true);
+  assert.equal(started.length,0);
+  assert.equal(api.getStatus().outstandingRecords,0);
+  assert.equal(api.getStatus().stopped,true);
+  await api.enrich([{title:'C',label:'C'}]);
+  assert.equal(controllers.length,1);
 });

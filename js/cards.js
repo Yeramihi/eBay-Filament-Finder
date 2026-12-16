@@ -189,9 +189,34 @@ globalThis.EbayCards = (() => {
     if (share) {
       const action=document.createElement('span');action.className='finder-share-action';action.append(share);footer.append(action);
     }
+    /* DEV_ONLY_START */
+    if(chrome.runtime.getManifest().version_name?.endsWith('-dev')&&!row.hiddenPreview){
+      const inspect=document.createElement('button');inspect.type='button';inspect.className='finder-button';
+      inspect.textContent='Inspect AI (dev)';
+      inspect.setAttribute('aria-label','Inspect AI: '+(row.label||row.title));
+      inspect.addEventListener('click',async event=>{
+        event.preventDefault();event.stopPropagation();
+        const dialog=document.createElement('dialog');
+        dialog.style.cssText='max-width:min(850px,90vw);max-height:85vh;overflow:auto;padding:18px;border:2px solid #17365d;border-radius:10px;background:white;color:#18212f;font:14px system-ui';
+        const title=document.createElement('h2');title.textContent='AI request and response (development)';
+        const close=document.createElement('button');close.type='button';close.textContent='Close';close.addEventListener('click',()=>dialog.close());
+        const output=document.createElement('pre');output.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
+        output.textContent='Running an independent session…\n'+JSON.stringify({listingTitle:row.title,selectedVariant:row.label,listingDescription:row.listingDescription||''},null,2);
+        dialog.append(title,close,output);card.getRootNode().append(dialog);
+        // Cards may not yet be mounted when their handlers are created.
+        if(!dialog.isConnected)document.body.append(dialog);
+        dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+        try{
+          const response=await EbayRuntime.sendMessage({type:'finder-ai-inspect',row:{title:row.title||'',label:row.label||'',listingDescription:row.listingDescription||''}});
+          output.textContent=JSON.stringify(response,null,2);
+        }catch(error){output.textContent='Inspection failed: '+error.message;}
+      });
+      footer.append(inspect);
+    }
+    /* DEV_ONLY_END */
     if(options.photoDetail) {
       card.classList.toggle('finder-full-details',true);
-      if(cacheActions||share)card.append(footer);
+      if(footer.childNodes.length)card.append(footer);
       return card;
     }
     let tileInfo;
@@ -203,7 +228,7 @@ globalThis.EbayCards = (() => {
       summary.append(value,tileInfo);card.append(summary);
       updateSort(card,'total');
     }
-    if(cacheActions||share)card.append(footer);
+    if(footer.childNodes.length)card.append(footer);
     const link=card.querySelector('.listing-content');
     if(link) link.setAttribute('aria-label',`Open ${row.title||'listing'}: ${row.label||''}`);
     if(!card.querySelector('img')&&!card.querySelector('.finder-image')) {
@@ -361,6 +386,19 @@ globalThis.EbayCards = (() => {
     analysisStatus.style.cssText='padding:6px 9px;font:12px system-ui;color:#52647a;background:#eef2f7;border-bottom:1px solid #d7e1ed';
     analysisStatus.textContent='AI analysis: checking status…';
     toggleRow.after(analysisStatus);
+    /* DEV_ONLY_START */
+    if(chrome.runtime.getManifest().version_name?.endsWith('-dev')){
+      const stopAI=document.createElement('button');stopAI.type='button';stopAI.className='finder-button';
+      stopAI.textContent='Terminate all AI sessions (dev)';
+      stopAI.title='Destroy every model session and cancel queued analysis. Reload the extension to resume.';
+      analysisStatus.after(stopAI);
+      stopAI.addEventListener('click',async()=>{
+        stopAI.disabled=true;
+        try{await EbayRuntime.sendMessage({type:'finder-ai-terminate'});await updateAnalysisStatus();}
+        finally{stopAI.disabled=false;}
+      });
+    }
+    /* DEV_ONLY_END */
     let statusPending=false;
     async function updateAnalysisStatus(){
       if(statusPending||!analysisStatus.isConnected||!EbayRuntime.active())return;
@@ -370,7 +408,7 @@ globalThis.EbayCards = (() => {
         if(!state)return;
         const n=value=>new Intl.NumberFormat().format(value||0);
         const active=state.activeSessions||state.outstandingRecords;
-        analysisStatus.textContent=active
+        analysisStatus.textContent=state.stopped?'AI analysis: terminated (reload extension to resume)':active
           ? 'AI analysis: '+n(state.activeSessions)+' active sessions · '+n(state.outstandingRecords)+' records outstanding ('+n(state.queuedRecords)+' queued)'
           : 'AI analysis: idle';
         if(state.completedRecords)analysisStatus.textContent+=' · '+n(state.completedRecords)+' completed';

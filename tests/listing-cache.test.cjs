@@ -115,7 +115,7 @@ test('a new listing visit replaces old extracted attributes before fresh process
 test('filtered processing preserves cross-listing display order and reuses its dedicated session',async()=>{
   const batches=[];let created=0;
   const session={destroy:()=>{}};
-  const model={newSession:async()=>{created++;return session;},enrich:async(rows,onRow,options={})=>{
+  const model={getLimits:async()=>({search:{records:10,sessions:1}}),newSession:async()=>{created++;return session;},enrich:async(rows,onRow,options={})=>{
     if(!options.session)return;
     batches.push(rows.map(row=>row.id));
     assert.equal(options.session,session);
