@@ -60,7 +60,13 @@ globalThis.EbayListingCache = (() => {
     const url=canonical(value);
     const missing=(await chrome.storage.local.get(missingPrefix+url))[missingPrefix+url];
     if(missing?.at>pageOpenedAt) return {persisted:false,removed:true,rows:[],cacheError:'This listing no longer exists on eBay.'};
-    const entry={version:1,fetchedAt:Date.now(),pageOpenedAt,rows:rows.map(({cached,fetchedAt,...row})=>row)};
+    const previous=(await chrome.storage.local.get(prefix+url))[prefix+url];
+    const enrichedRows=rows.map(row=>{
+      const old=previous?.rows?.find(saved=>String(saved.id??'')===String(row.id??'')&&saved.label===row.label&&saved.title===row.title);
+      if(row.productAttributesVersion===2||old?.productAttributesVersion!==2)return row;
+      return {...row,productAttributes:old.productAttributes,productAttributesVersion:2,spoolWeightKg:old.spoolWeightKg,packWeightKg:old.packWeightKg};
+    });
+    const entry={version:1,fetchedAt:Date.now(),pageOpenedAt,rows:enrichedRows.map(({cached,fetchedAt,...row})=>row)};
     // Storage failures must not discard successfully retrieved live results.
     try {
       await chrome.storage.local.set({[prefix+url]:entry});
