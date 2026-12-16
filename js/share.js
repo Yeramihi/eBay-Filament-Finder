@@ -48,18 +48,18 @@ globalThis.EbayShare = (() => {
       return url.href;
     };
     return [
-      {name:'Facebook', url:make('https://www.facebook.com/sharer/sharer.php',{u:deal.url}), note:'Opens Facebook with the listing link. Copy your message here and paste it into Facebook if wanted.'},
-      {name:'Reddit', url:make('https://www.reddit.com/submit',{url:deal.url,title:(message.split('\n').find(line=>line.trim()) || deal.title).slice(0,300),type:'LINK'}), note:'Opens a link post with the first line as its title. Choose a community and review before posting; copy any extra details you want to add.'},
-      {name:'Snapchat', url:make('https://www.snapchat.com/share',{link:deal.url}), note:'Opens Snapchat’s link-sharing flow. Copy your message separately if you want to add it.'},
+      {name:'Facebook', copyFirst:true, url:make('https://www.facebook.com/sharer/sharer.php',{u:deal.url}), note:'Copies your full message and link, then opens Facebook. Paste the message into the post before publishing.'},
+      {name:'Reddit', copyFirst:true, url:make('https://www.reddit.com/submit',{title:(message.split('\n').find(line=>line.trim()) || deal.title).slice(0,300),text:full,selftext:'true',type:'TEXT'}), note:'Copies your full message and link, then opens a text post with the message supplied. If Reddit leaves the body blank, paste it. Choose a community and review before posting.'},
+      {name:'Snapchat', copyFirst:true, url:make('https://www.snapchat.com/share',{link:deal.url}), note:'Copies your full message and link, then opens Snapchat’s link-sharing flow. Paste the message before sending.'},
       {name:'WhatsApp', url:make('https://wa.me/',{text:full}), note:'Choose a chat, then review and send the prepared message.'},
       {name:'Telegram', url:make('https://t.me/share/url',{url:deal.url,text:message}), note:'Choose a chat or channel, then review and send the prepared message.'},
-      {name:'Instagram · paste manually', url:'https://www.instagram.com/', note:'Instagram cannot prefill a post from this desktop share panel. Copy your message first, then paste it into your own post or message on Instagram. No image is uploaded.'}
+      {name:'Instagram', copyFirst:true, url:'https://www.instagram.com/', note:'Copies your full message and link, then opens Instagram. Paste it into your own post or message; Instagram cannot prefill it from this desktop share panel. No image is uploaded.'}
     ];
   }
 
   const css = `
     .finder-share-popover{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:390px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;padding:16px;border:1px solid #aab7c7;border-radius:12px;background:#fff;color:#18212f;box-shadow:0 8px 32px #17365d44;font:13px/1.5 system-ui;white-space:normal;overflow-wrap:anywhere;text-align:left}
-    .finder-share-popover *{box-sizing:border-box}.finder-share-popover h2{margin:0;font-size:18px;color:#17365d}.finder-share-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.finder-share-popover p{margin:8px 0}.finder-share-popover label{display:block;margin:12px 0 5px;font-weight:650}.finder-share-popover textarea{display:block;width:100%;min-height:150px;resize:vertical;padding:9px;border:1px solid #aab7c7;border-radius:6px;background:#fff;color:#18212f;font:13px/1.5 system-ui}.finder-share-url{display:block;padding:8px;border:1px solid #d7e1ed;border-radius:6px;background:#f4f7fb;color:#17365d;font:12px system-ui;user-select:all}.finder-share-actions,.finder-share-destinations{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.finder-share-popover button,.finder-share-destinations a{display:inline-block;min-height:32px;padding:6px 10px;border:1px solid #aab7c7;border-radius:6px;background:#f4f7fb;color:#17365d;font:600 12px/1.5 system-ui;text-decoration:none;cursor:pointer}.finder-share-destinations a:hover,.finder-share-popover button:hover{background:#e6eff9}.finder-share-popover :focus-visible{outline:3px solid #2563eb;outline-offset:2px}.finder-share-note,.finder-share-status{font-size:12px;color:#52667b}.finder-share-status:empty{display:none}
+    .finder-share-popover *{box-sizing:border-box}.finder-share-popover h2{margin:0;font-size:18px;color:#17365d}.finder-share-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.finder-share-popover p{margin:8px 0}.finder-share-popover label{display:block;margin:12px 0 5px;font-weight:650}.finder-share-popover textarea{display:block;width:100%;min-height:150px;resize:vertical;padding:9px;border:1px solid #aab7c7;border-radius:6px;background:#fff;color:#18212f;font:13px/1.5 system-ui}.finder-share-url{display:block;padding:8px;border:1px solid #d7e1ed;border-radius:6px;background:#f4f7fb;color:#17365d;font:12px system-ui;user-select:all}.finder-share-actions,.finder-share-destinations{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.finder-share-popover button,.finder-share-destinations a{display:inline-block;min-height:32px;padding:6px 10px;border:1px solid #aab7c7;border-radius:6px;background:#f4f7fb;color:#17365d;font:600 12px/1.5 system-ui;text-decoration:none;cursor:pointer}.finder-share-destinations a:hover,.finder-share-popover button:hover{background:#e6eff9}.finder-share-popover button:disabled{opacity:.55;cursor:wait}.finder-share-status a{color:#205ba0;text-decoration:underline}.finder-share-popover :focus-visible{outline:3px solid #2563eb;outline-offset:2px}.finder-share-note,.finder-share-status{font-size:12px;color:#52667b}.finder-share-status:empty{display:none}
   `;
 
   function open(button, deal) {
@@ -85,16 +85,18 @@ globalThis.EbayShare = (() => {
     const actions = document.createElement('div');actions.className='finder-share-actions';
     const status = document.createElement('p');status.className='finder-share-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
     const socials = document.createElement('div');socials.className='finder-share-destinations';
-    const note = document.createElement('p');note.className='finder-share-note';note.textContent='Facebook and Snapchat share the link. Reddit uses your first line as the title. For Instagram, copy your message and paste it manually.';
+    const note = document.createElement('p');note.className='finder-share-note';note.textContent='WhatsApp and Telegram include your message directly. The other buttons copy your full message and link before opening the platform, ready to paste. Reddit also receives the text for its composer.';
     let closed = false;
     async function copy(value) {
       try {
         await navigator.clipboard.writeText(value);
         if (!closed) status.textContent='Copied. Paste it into your chosen app.';
+        return true;
       } catch {
-        if (closed) return;
+        if (closed) return false;
         draft.focus();draft.select();
         status.textContent='Could not access the clipboard. Select and copy the message or link manually.';
+        return false;
       }
     }
     for (const [name,value] of [['Copy message + link',()=>[draft.value.trim(),deal.url].filter(Boolean).join('\n\n')],['Copy link',()=>deal.url]]) {
@@ -104,10 +106,28 @@ globalThis.EbayShare = (() => {
     function update() {
       socials.replaceChildren();
       for (const destination of destinations(deal,draft.value)) {
-        const link = document.createElement('a');link.textContent=destination.name;link.href=destination.url;
-        link.target='_blank';link.rel='noopener noreferrer';link.title=destination.note;
-        link.addEventListener('click',()=>{note.textContent=destination.note;});
-        socials.append(link);
+        if (destination.copyFirst) {
+          const control=document.createElement('button');control.type='button';control.textContent=`${destination.name} · copy + open`;control.title=destination.note;
+          control.addEventListener('click',async()=>{
+            control.disabled=true;
+            const copied=await copy([draft.value.trim(),deal.url].filter(Boolean).join('\n\n'));
+            control.disabled=false;
+            if(closed) return;
+            note.textContent=destination.note;
+            // Clipboard permission may take longer than Chrome's popup gesture
+            // window. Keep a normal link available instead of losing the draft.
+            if(copied && navigator.userActivation?.isActive !== false) window.open(destination.url,'_blank','noopener,noreferrer');
+            status.textContent=copied ? `Message and link copied. Paste them on ${destination.name}. If no tab opened, ` : 'Clipboard unavailable. Copy the message and link manually, then ';
+            const retry=document.createElement('a');retry.textContent=`Open ${destination.name}`;retry.href=destination.url;retry.target='_blank';retry.rel='noopener noreferrer';
+            status.append(retry);
+          });
+          socials.append(control);
+        } else {
+          const link = document.createElement('a');link.textContent=destination.name;link.href=destination.url;
+          link.target='_blank';link.rel='noopener noreferrer';link.title=destination.note;
+          link.addEventListener('click',()=>{note.textContent=destination.note;});
+          socials.append(link);
+        }
       }
     }
     draft.addEventListener('input',update);update();
