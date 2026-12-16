@@ -2,6 +2,7 @@ globalThis.EbaySettings = (() => {
   'use strict';
 
   const defaults = {
+    'finder:weightUnit': 'kg',
     'finder:side': 'right',
     'finder:widthPercent': 25,
     'finder:results:display': 'photos',
@@ -71,6 +72,9 @@ globalThis.EbaySettings = (() => {
     const resizeEbay = root.getElementById('resize-ebay');
     const parallel = root.getElementById('parallel');
     const scanMode = root.getElementById('scan-mode');
+    const weightUnit=root.getElementById('weight-unit');
+    weightUnit.addEventListener('change',()=>save({'finder:weightUnit':weightUnit.value}));
+    EbayRuntime.local.get('finder:weightUnit').then(saved=>{weightUnit.value=saved['finder:weightUnit']==='lb'?'lb':'kg';});
     const cacheAge = root.getElementById('cache-age');
     const allCached=root.getElementById('all-cached');
     const automaticScan=root.getElementById('automatic-scan');
@@ -229,6 +233,7 @@ globalThis.EbaySettings = (() => {
       resizeEbay.checked = defaults['finder:resizeEbay'];
       backgroundParallel = defaults.parallelListings;
       scanMode.value = defaults['finder:scanMode'];
+      weightUnit.value='kg';
       cacheAge.value = defaults['finder:cache:maxAge'];
       allCached.checked=defaults['finder:cache:showAll'];
       automaticScan.checked=true;

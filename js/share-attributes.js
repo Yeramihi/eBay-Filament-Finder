@@ -8,7 +8,31 @@ globalThis.EbayShareAttributes = (() => {
   const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
   let state='unknown',session=null,creating=null,busy=false;
   const now=()=>globalThis.performance?.now?.() ?? Date.now();
-  let lastTiming=null;
+  let lastTiming=null,scanQueue=Promise.resolve();
+  function weightKg(value) {
+    const m=String(value||'').trim().match(/^(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|g|grams?|lb|lbs|pounds?|oz)$/i);
+    if(!m)return null;
+    const n=Number(m[1].replace(',','.')),u=m[2].toLowerCase();
+    return n>0?n*(u==='g'||u.startsWith('gram')?.001:u==='oz'?.028349523125:u.startsWith('lb')||u.startsWith('pound')?.45359237:1):null;
+  }
+  function enrich(rows) {
+    const task=async()=>{
+      for(const row of rows) {
+        const known=row.productAttributes||row.attributes||{};
+        const existing=weightKg(row.spoolWeight||known.spoolWeight);
+        if(existing)row.spoolWeightKg=existing;
+        if(row.productAttributesVersion===1)continue;
+        const response=await extract(row.title||'',row.label||'');
+        if(response.state!=='available')continue;
+        row.productAttributes={...response.attributes,...known};
+        const kg=weightKg(row.spoolWeight||row.productAttributes.spoolWeight);
+        if(kg)row.spoolWeightKg=kg;
+        row.productAttributesVersion=1;
+      }
+      return rows;
+    };
+    const pending=scanQueue.then(task);scanQueue=pending.catch(()=>{});return pending;
+  }
   async function availability() {
     try {state=typeof globalThis.LanguageModel?.availability==='function'?await LanguageModel.availability(options):'unavailable';}
     catch {state='unavailable';}
@@ -66,5 +90,5 @@ globalThis.EbayShareAttributes = (() => {
     state=await availability();
     return state;
   }
-  return {availability,startSession,extract,download,validate,getLastTiming:()=>lastTiming};
+  return {availability,startSession,extract,download,validate,enrich,weightKg,getLastTiming:()=>lastTiming};
 })();

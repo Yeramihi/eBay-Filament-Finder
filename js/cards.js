@@ -1,5 +1,10 @@
 globalThis.EbayCards = (() => {
   'use strict';
+  let weightUnit='kg';
+  const weightNodes=new Set();
+  function updateWeights(){for(const node of weightNodes){if(!node.isConnected){weightNodes.delete(node);continue;}node.textContent='Spool weight: '+new Intl.NumberFormat(navigator.language,{maximumFractionDigits:3}).format(Number(node.dataset.kg)/(weightUnit==='lb'?.45359237:1))+' '+weightUnit;}}
+  EbayRuntime.local.get('finder:weightUnit').then(saved=>{weightUnit=saved['finder:weightUnit']==='lb'?'lb':'kg';updateWeights();});
+  chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes['finder:weightUnit']){weightUnit=changes['finder:weightUnit'].newValue==='lb'?'lb':'kg';updateWeights();}});
   const css = `
     :host{display:block;height:100%}
     .finder-layout{height:100%;display:flex;flex-direction:column;overflow:hidden}
@@ -448,6 +453,7 @@ globalThis.EbayCards = (() => {
     if(row.isAuction)field('Sale type','Auction — current bid; final price may change');
     const ambiguousTypes=EbayVariants.ambiguousFilamentTypes?.(row) || [];
     if(ambiguousTypes.length)field('Material','Not recognised types',`No variant choices are available. The title names ${ambiguousTypes.join(', ')}, so the actual filament type cannot be identified reliably.`);
+    if(Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0){const node=document.createElement('span');node.className='field';node.dataset.kg=row.spoolWeightKg;node.textContent='Spool weight: '+new Intl.NumberFormat(navigator.language,{maximumFractionDigits:3}).format(row.spoolWeightKg/(weightUnit==='lb'?.45359237:1))+' '+weightUnit;weightNodes.add(node);item.append(node);}
     field('Individual purchase',EbayVariants.displayTotal(row,format),EbayVariants.priceTooltip(row));
     const coupon=EbayVariants.totalEstimate(row).coupon;if(coupon)field(coupon.source==='subtitle' ? 'Advertised coupon' : 'Coupon',`−${EbayVariants.couponLabel(coupon)}`,EbayVariants.priceTooltip(row));
     field('Bulk purchase*',EbayVariants.displaySpool(row,format),EbayVariants.spoolTooltip(row,EbayVariants.spoolEstimate(row)),true);
