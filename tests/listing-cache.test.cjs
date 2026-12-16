@@ -14,6 +14,7 @@ function setup(initial={},extractor){
     async remove(keys){const changes={};for(const key of Array.isArray(keys)?keys:[keys]){if(!(key in data))continue;changes[key]={oldValue:data[key]};delete data[key];removed.push(key);}for(const callback of listeners)callback(changes,'local');}
   };
   const context={EbayShareAttributes:extractor,URL,Date:clock,console,chrome:{storage:{local:storage,session:{get:async()=>({}),set:async()=>{},remove:async()=>{}},onChanged:{addListener:fn=>listeners.push(fn)}}}};
+  vm.runInNewContext(fs.readFileSync(`${__dirname}/../js/variants.js`,'utf8'),context);
   vm.runInNewContext(fs.readFileSync(`${__dirname}/../js/listing-cache.js`,'utf8'),context);
   return {api:context.EbayListingCache,data,removed,advance:days=>now+=days*day,setAge:value=>storage.set({[ageKey]:value})};
 }
@@ -83,4 +84,22 @@ test('fresh listing prices preserve saved attributes for unchanged products',asy
   assert.equal(saved.productAttributes.packQuantity,10);
   await h.api.put(url,[{...row,id:'123',title:'Different product'}]);
   assert.equal((await h.api.get(url)).rows[0].packWeightKg,undefined);
+});
+
+test('every listing visit forces all variants through enrichment once, irrespective of saved attributes',async()=>{
+  const calls=[];
+  const model={enrich:async(rows,onRow,options)=>{calls.push({rows,options});}};
+  const h=setup({},model);
+  const rows=[{...row,id:'1',productAttributesVersion:2},{...row,id:'2',label:'Black PETG'}];
+  const opened=Date.UTC(2026,11,16);
+  await h.api.refreshFromPage(url,rows,null,opened);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].rows.length,2);
+  assert.equal(calls[0].options.force,true);
+  await h.api.refreshFromPage(url,rows,null,opened);
+  assert.equal(calls.length,1);
+  await h.api.refreshFromPage(url,rows,null,opened+1000);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].options.current(),false);
+  assert.equal(calls[1].options.current(),true);
 });

@@ -31,16 +31,18 @@ globalThis.EbayShareAttributes = (() => {
     const n=Number(m[1].replace(',','.')),u=m[2].toLowerCase();
     return n>0?n*(u==='g'||u.startsWith('gram')?.001:u==='oz'?.028349523125:u.startsWith('lb')||u.startsWith('pound')?.45359237:1):null;
   }
-  function enrich(rows,onRow=async()=>{}) {
+  function enrich(rows,onRow=async()=>{},options={}) {
     const task=async()=>{
       for(const row of rows) {
+        if(options.current&&!options.current())break;
         const known=row.productAttributes||row.attributes||{};
         const existing=weightKg(row.spoolWeight||known.spoolWeight);
         if(existing)row.spoolWeightKg=existing;
-        if(row.productAttributesVersion===2)continue;
+        if(!options.force&&row.productAttributesVersion===2)continue;
         const response=await schedule(()=>runExtract(row.title||'',row.label||''));
         if(response.state!=='available')continue;
-        row.productAttributes={...known,...response.attributes};
+        row.productAttributes=options.force?{...response.attributes}:{...known,...response.attributes};
+        if(options.force)delete row.spoolWeightKg;
         const kg=weightKg(row.spoolWeight||row.productAttributes.spoolWeight);
         if(kg)row.spoolWeightKg=kg;
         const quantity=row.productAttributes.packQuantity;

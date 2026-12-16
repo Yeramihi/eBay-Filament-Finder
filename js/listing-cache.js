@@ -124,24 +124,26 @@ globalThis.EbayListingCache = (() => {
     return {cleared:true,count:keys.length};
   });
   const enriching=new Set();
-  function enrichLater(value,result) {
-    if(!result?.rows?.some(row=>row.productAttributesVersion!==2)||!globalThis.EbayShareAttributes?.enrich)return result;
+  const pageExtractions=new Map();
+  function enrichLater(value,result,options={}) {
+    if(!result?.rows?.some(row=>options.force||row.productAttributesVersion!==2)||!globalThis.EbayShareAttributes?.enrich)return result;
     const url=canonical(value);
-    if(enriching.has(url))return result;
-    enriching.add(url);
+    const jobKey=options.force?url+':page:'+options.pageOpenedAt:url;
+    if(enriching.has(jobKey))return result;
+    enriching.add(jobKey);
     const rows=result.rows.map(row=>({...row})),fetchedAt=rows[0]?.fetchedAt;
     EbayShareAttributes.enrich(rows,async enriched=>serial(async()=>{
       const key=prefix+url,saved=(await chrome.storage.local.get(key))[key];
-      if(rows.every(row=>row.productAttributesVersion===2))enriching.delete(url);
-      if(!saved||saved.fetchedAt!==fetchedAt)return;
+      if(rows.every(row=>row.productAttributesVersion===2))enriching.delete(jobKey);
+      if(!saved||(options.force?saved.pageOpenedAt!==options.pageOpenedAt:saved.fetchedAt!==fetchedAt))return;
       let changed=false;
       saved.rows=saved.rows.map(row=>{
-        if(String(row.id??'')!==String(enriched.id??'')||row.label!==enriched.label||row.productAttributesVersion===2)return row;
+        if(String(row.id??'')!==String(enriched.id??'')||row.label!==enriched.label||(!options.force&&row.productAttributesVersion===2)||row.title!==enriched.title)return row;
         changed=true;
         return {...row,productAttributes:enriched.productAttributes,productAttributesVersion:2,spoolWeightKg:enriched.spoolWeightKg,packWeightKg:enriched.packWeightKg};
       });
       if(changed)await chrome.storage.local.set({[key]:saved});
-    })).catch(console.error).finally(()=>enriching.delete(url));
+    }),options).catch(console.error).finally(()=>enriching.delete(jobKey));
     return result;
   }
   const get=value=>serial(()=>read(value));
@@ -149,7 +151,17 @@ globalThis.EbayListingCache = (() => {
   const getAll=async origin=>{const items=await serial(()=>readAll(origin));return items;};
   const getIndex=origin=>serial(()=>readAll(origin,true));
   const put=(value,rows)=>serial(()=>write(value,rows));
-  const refreshFromPage=(value,rows,baseline,pageOpenedAt)=>serial(()=>refresh(value,rows,baseline,pageOpenedAt));
+  const refreshFromPage=async(value,rows,baseline,pageOpenedAt)=>{
+    const result=await serial(()=>refresh(value,rows,baseline,pageOpenedAt));
+    if(result.persisted&&!result.superseded) {
+      const url=canonical(value);
+      if(pageExtractions.get(url)!==pageOpenedAt) {
+        pageExtractions.set(url,pageOpenedAt);
+        enrichLater(url,result,{force:true,pageOpenedAt,current:()=>pageExtractions.get(url)===pageOpenedAt});
+      }
+    }
+    return result;
+  };
   async function enrichVisible(requests) {
     const items=await serial(()=>readMany(requests.map(row=>row.url)));
     for(const item of items) {

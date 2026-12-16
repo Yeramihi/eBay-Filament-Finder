@@ -228,8 +228,6 @@
       if (generation !== renderGeneration) return;
       const visible = rows.filter(row => EbayVariants.matches(row.label, filters));
 
-      const pending=visible.filter(row=>row.productAttributesVersion!==2).slice(0,24);
-      if(pending.length)EbayRuntime.sendMessage({type:'finder-enrich-visible',rows:pending.map(({id,label})=>({url:location.href,id,label}))}).catch(EbayRuntime.report);
       const average = EbayVariants.matchingAverage(visible);
       visible.sort((a, b) => {
         if (sortKey === 'spool') return EbayVariants.compareSpool(a,b,ascending);
