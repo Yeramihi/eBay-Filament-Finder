@@ -1,5 +1,6 @@
 // Persistent, marketplace-specific listing data. Expiry always uses retrieval time,
-// never the time a cached listing was last displayed.
+// never the time a cached listing was last displayed. The lifetime is read from
+// current settings on every read/prune; entries do not store a fixed deadline.
 globalThis.EbayListingCache = (() => {
   const prefix = 'finder:cache:item:';
   const ageKey = 'finder:cache:maxAge';

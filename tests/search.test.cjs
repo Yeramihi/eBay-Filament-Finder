@@ -13,7 +13,7 @@ function element() {
 }
 function harness({fastRetries=false,query='yellow PLA silk',visibleMode=false,parallel=1,mode,realRuntime=false,allCache=false,invalidateCache=false,saved={},automaticScan=false,initialCandidates=[],initialFilament=false}={}) {
   const nodes = new Map();
-  const windowHandlers = {}, runtimeHandlers = [], pageChildren = [], requestMessages = [];
+  const windowHandlers = {}, runtimeHandlers = [], storageHandlers = [], pageChildren = [], requestMessages = [];
   const get = selector => {if (!nodes.has(selector)) nodes.set(selector, element()); return nodes.get(selector);};
   get('.finder-toolbar').hidden = true;
   const radio = {value:'and', checked:true};
@@ -39,7 +39,7 @@ function harness({fastRetries=false,query='yellow PLA silk',visibleMode=false,pa
       controlMessages.push(message);
       if(message.type==='visible-scan-poll')return new Promise(resolve=>polls.push(response=>{if(response.rows)cache.set(activeURL,response.rows);resolve(response);}));
       return Promise.resolve({cancelled:true});}},
-      storage:{onChanged:{addListener(){}},local:{get:async()=>({parallelListings:parallel,'finder:visibleScan':visibleMode,'finder:scanMode':mode===undefined ? (visibleMode?'visible':'background') : mode,'finder:cache:showAll':allCache,'finder:automaticScan':automaticScan})}}},
+      storage:{onChanged:{addListener:fn=>storageHandlers.push(fn)},local:{get:async()=>({parallelListings:parallel,'finder:visibleScan':visibleMode,'finder:scanMode':mode===undefined ? (visibleMode?'visible':'background') : mode,'finder:cache:showAll':allCache,'finder:automaticScan':automaticScan})}}},
 
     EbaySearchPagination:()=>pagination,
     EbaySearchListings:()=>candidates,
@@ -59,6 +59,7 @@ function harness({fastRetries=false,query='yellow PLA silk',visibleMode=false,pa
   else context.EbayRuntime=require('./runtime-stub.cjs').forChrome(context.chrome);
   vm.runInNewContext(source,context);
   return {get, cache,rendered,buttons,calls,pending,collapsed,snapshots,controlMessages,polls,windowHandlers,runtimeHandlers,pageChildren,requestMessages,
+    changeStorage:changes=>{for(const listener of storageHandlers)listener(changes,'local');},
     setCandidates: x=>candidates=x,
     setPagination:x=>pagination=x,
     async ownMutation(){observer([{type:'attributes',target:{nodeType:1,closest:()=>({})}}]);await new Promise(r=>setTimeout(r,280));},
@@ -400,4 +401,26 @@ test('auction listings are separated from Results in a category collapsed by def
   assert.deepEqual(Array.from(batches[2],row=>row.url),[listing(1).url]);
   assert.equal(h.get('.finder-auctions').hidden,false);
   assert.match(source,/<details class="finder-auctions" hidden>/);
+});
+
+test('retention changes recheck all loaded rows with automatic scanning off, including previous results pages',async()=>{
+  const one=listing(1),two=listing(2);
+  const rows=[one,two].map(item=>({...item,label:'PLA',inStock:true,cached:true,fetchedAt:Date.now()-10*86400000}));
+  const h=harness({saved:{discoveryVersion:2,results:rows},initialCandidates:[one]});
+  h.cache.set(two.url,[{label:'PLA',inStock:true,cached:true,fetchedAt:Date.now()}]);
+  await tick();await tick();
+  h.changeStorage({'finder:cache:maxAge':{oldValue:'month',newValue:'week'}});
+  await new Promise(resolve=>setTimeout(resolve,180));
+  assert.deepEqual(Array.from(h.snapshots.filter(state=>state.results).at(-1).results,row=>row.url),[two.url]);
+  assert.equal(h.calls.length,0,'retention refresh alone does not start a manual-only scan');
+});
+test('a retention change during a scan refreshes loaded rows once scanning finishes',async()=>{
+  const one=listing(1),two=listing(2),old={...one,label:'PLA',inStock:true,cached:true,fetchedAt:Date.now()-10*86400000};
+  const h=harness({saved:{discoveryVersion:2,results:[old]},initialCandidates:[one,two]});
+  h.cache.set(one.url,[old]);await tick();await tick();
+  await h.buttons[0].handlers.click();await tick();assert.deepEqual(h.calls,[two.url]);
+  h.cache.delete(one.url);h.changeStorage({'finder:cache:maxAge':{oldValue:'month',newValue:'week'}});
+  assert.equal(h.snapshots.filter(state=>state.results).at(-1).results.length,0,'expired rows disappear while the scan is still running');
+  await h.complete();await new Promise(resolve=>setTimeout(resolve,180));
+  assert.deepEqual(Array.from(h.snapshots.filter(state=>state.results).at(-1).results,row=>row.url),[two.url]);
 });

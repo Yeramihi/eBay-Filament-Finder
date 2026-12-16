@@ -1,0 +1,56 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const prefix='finder:cache:item:',ageKey='finder:cache:maxAge',day=86400000;
+const url='https://www.ebay.co.uk/itm/123456789012',us='https://www.ebay.com/itm/123456789012';
+const row={label:'Yellow PLA',amount:10,currency:'GBP',postage:0,total:10,inStock:true};
+function setup(initial={}){
+  const data=structuredClone(initial),listeners=[],removed=[];
+  let now=Date.UTC(2026,11,16);
+  const clock=class extends Date{static now(){return now;}};
+  const storage={
+    async get(keys){return keys==null?{...data}:Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(key=>[key,data[key]]));},
+    async set(patch){const changes={};for(const [key,value] of Object.entries(patch)){changes[key]={oldValue:data[key],newValue:value};data[key]=value;}for(const callback of listeners)callback(changes,'local');},
+    async remove(keys){const changes={};for(const key of Array.isArray(keys)?keys:[keys]){if(!(key in data))continue;changes[key]={oldValue:data[key]};delete data[key];removed.push(key);}for(const callback of listeners)callback(changes,'local');}
+  };
+  const context={URL,Date:clock,console,chrome:{storage:{local:storage,session:{get:async()=>({}),set:async()=>{},remove:async()=>{}},onChanged:{addListener:fn=>listeners.push(fn)}}}};
+  vm.runInNewContext(fs.readFileSync(`${__dirname}/../js/listing-cache.js`,'utf8'),context);
+  return {api:context.EbayListingCache,data,removed,advance:days=>now+=days*day,setAge:value=>storage.set({[ageKey]:value})};
+}
+test('a shorter lifetime expires existing entries from their original retrieval time across both marketplaces',async()=>{
+  const h=setup({[ageKey]:'month'});
+  await h.api.put(url,[row]);await h.api.put(us,[row]);
+  const fetchedAt=h.data[prefix+url].fetchedAt;
+  h.advance(10);assert.equal((await h.api.get(url)).rows[0].fetchedAt,fetchedAt);
+  await h.setAge('week');
+  assert.equal(await h.api.get(url),null);assert.equal(await h.api.get(us),null);
+  assert.ok(!(prefix+url in h.data));assert.ok(!(prefix+us in h.data));
+});
+test('extending lifetime and Never dropped keep original retrieval timestamps without renewing them',async()=>{
+  const h=setup({[ageKey]:'day'});await h.api.put(url,[{...row,cached:true,fetchedAt:1}]);
+  const fetchedAt=h.data[prefix+url].fetchedAt;
+  assert.equal(Object.hasOwn(h.data[prefix+url],'expiresAt'),false);
+  assert.equal(Object.hasOwn(h.data[prefix+url].rows[0],'fetchedAt'),false);
+  assert.equal(Object.hasOwn(h.data[prefix+url].rows[0],'cached'),false);
+  h.advance(.5);await h.setAge('week');h.advance(5);
+  assert.equal((await h.api.get(url)).rows[0].fetchedAt,fetchedAt);
+  await h.setAge('never');h.advance(3650);
+  assert.equal((await h.api.get(url)).rows[0].fetchedAt,fetchedAt);
+  await h.setAge('month');assert.equal(await h.api.get(url),null);
+});
+test('all read paths drop entries at the current deadline, ignoring any legacy stored expiry',async()=>{
+  for(const method of ['get','getMany','getAll','getIndex']){
+    const h=setup({[ageKey]:'week'});await h.api.put(url,[row]);
+    h.data[prefix+url].expiresAt=Date.UTC(2099,0,1);
+    h.advance(7);
+    const result=await (method==='get'?h.api.get(url):method==='getMany'?h.api.getMany([url]):h.api[method]('https://www.ebay.co.uk'));
+    if(method==='get')assert.equal(result,null);else assert.ok(!result.some(item=>item.rows?.length||method==='getIndex'&&item.url===url));
+    assert.ok(!(prefix+url in h.data),method);
+  }
+  const h=setup({[ageKey]:'month'});await h.api.put(url,[row]);h.data[prefix+url].expiresAt=1;
+  assert.ok((await h.api.get(url)).rows.length,'a stale stored expiry cannot override the current lifetime');
+});
+test('increasing lifetime does not resurrect data already removed under the shorter setting',async()=>{
+  const h=setup({[ageKey]:'week'});await h.api.put(url,[row]);h.advance(8);assert.equal(await h.api.get(url),null);
+  await h.setAge('month');assert.equal(await h.api.get(url),null);
+});

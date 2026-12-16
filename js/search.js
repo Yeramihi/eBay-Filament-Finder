@@ -361,6 +361,20 @@
     } catch(error) {if(!EbayRuntime.expected(error)) {EbayRuntime.report(error);scanNotice.textContent='Could not load cached results. Reopen this page to retry.';scanNotice.hidden=false;}}
     showFailures(); render();
   });
+  function dropExpiredLoadedRows(setting) {
+    const maxAge=({day:1,week:7,month:30,never:Infinity}[setting] || 30)*86400000;
+    const now=Date.now();
+    const expired=new Set(results.filter(row=>Number.isFinite(row.fetchedAt)&&now-row.fetchedAt>=maxAge).map(row=>row.url));
+    if(!expired.size)return;
+    results=results.filter(row=>!expired.has(row.url));
+    for(const url of expired) {
+      // Do not queue a second copy of a listing already being refreshed.
+      if(!queue.some(listing=>listing.url===url)&&!scanBatch?.active.has(url))seen.delete(url);
+    }
+    checked=Math.max(0,checked-expired.size);total=Math.max(checked,total-expired.size);
+    EbayDock.save({results,allCacheView:showAllCache,pageListingUrls:[...pageListings]});
+    render();
+  }
   // An explicitly opened listing replaces its entire saved variant set.
   // Expired data is also removed from the current results and deduplication set.
   chrome.storage.onChanged.addListener((changes,area)=>{
@@ -374,7 +388,15 @@
       automaticScan=changes['finder:automaticScan'].newValue!==false;
       if(automaticScan) scheduleDiscovery();
     }
-    if(changes['finder:cache:maxAge']) scheduleDiscovery();
+    if(changes['finder:cache:maxAge']) {
+      // The worker evaluates every stored entry against the current lifetime.
+      // Refresh loaded rows too, even with automatic scanning off or while a
+      // scan is running (in that case, sync once it finishes).
+      cacheRevision++;scopeRefreshPending=true;
+      dropExpiredLoadedRows(changes['finder:cache:maxAge'].newValue);
+      scheduleCacheSync();
+      scheduleDiscovery();
+    }
     if(changes['finder:cache:showAll']) {
       showAllCache=changes['finder:cache:showAll'].newValue===true;
       cacheRevision++;scopeRefreshPending=true;
@@ -384,7 +406,7 @@
     if(!restored) return;
     if(Object.keys(changes).some(key=>key.startsWith('finder:cache:item:'))) {
       cacheRevision++;
-      if(showAllCache&&running) scopeRefreshPending=true;
+      if(running) scopeRefreshPending=true;
       scheduleCacheSync();
     }
   });
@@ -402,6 +424,9 @@
     const revision=cacheRevision;
     try {
       const references=new Map(results.map(row=>[row.url,{url:row.url,title:row.title,image:row.image}]));
+      // Lifetime changes can remove a displayed row before this read. Keep its
+      // page reference so a newer cached replacement can still be loaded.
+      for(const url of pageListings)if(!references.has(url))references.set(url,{url});
       for(const listing of await listings()) {
         pageListings.add(listing.url);
         if(!references.has(listing.url)) references.set(listing.url,listing);

@@ -17,7 +17,7 @@ Version 1.6 is developed on `work/1.6`, based on the complete 1.5.5 release. It 
 - Compact Tiles show listing/variant names and the selected sort value; click ⓘ for all other details. Share deal sits at the right of the shared action row.
 - List, Tiles and Photos views. The View button cycles them and saves search/listing preferences independently.
 - Individual purchase, Bulk purchase and Mixed bulk average estimates, including supported coupons, caps, quantity offers and percentage-tier banners.
-- Persistent marketplace-specific cache, configurable retention, per-listing actions, hidden listings, price-change notices and storage controls.
+- Persistent marketplace-specific cache; current retention applies to existing entries using their original retrieval timestamps, including open search results. Configurable retention, per-listing actions, hidden listings, price-change notices and storage controls.
 - Batched loading and windowed rendering for large saved collections. Filters and sorting use all loaded rows.
 
 ## Sharing deals
