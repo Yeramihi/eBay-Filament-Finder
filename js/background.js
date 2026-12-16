@@ -185,7 +185,20 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   return true;
 });
 
-chrome.tabs.onUpdated.addListener((id,change) => { EbayVisibleScanner.updated(id,change).catch(console.error); });
+// Start warming as soon as navigation begins; completion also covers restored tabs.
+function warmShareModel() {
+  // startSession checks availability and shares any session creation already in progress.
+  EbayShareAttributes.startSession().catch(error=>console.warn('Local share model warm-up failed:',error?.name||'Error'));
+}
+function isFinderPage(url) {
+  return /^https:\/\/(?:[^/]+\.)?ebay\.(?:co\.uk|com)\/(?:itm|sch)\//i.test(url||'');
+}
+chrome.tabs.onUpdated.addListener((id,change,tab) => {
+  EbayVisibleScanner.updated(id,change).catch(console.error);
+  if((change.status==='loading'||change.status==='complete'||change.url)&&isFinderPage(change.url||tab?.url))warmShareModel();
+});
+chrome.runtime.onStartup.addListener(warmShareModel);
+chrome.runtime.onInstalled.addListener(warmShareModel);
 chrome.tabs.onRemoved.addListener(id => { EbayVisibleScanner.removed(id).catch(console.error); });
 
 // Release notes are bundled with the extension and can be revisited from its icon.
