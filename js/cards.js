@@ -2,7 +2,17 @@ globalThis.EbayCards = (() => {
   'use strict';
   let weightUnit='kg';
   const weightNodes=new Set();
-  function updateWeights(){for(const node of weightNodes){if(!node.isConnected){weightNodes.delete(node);continue;}node.textContent='Spool weight: '+new Intl.NumberFormat(navigator.language,{maximumFractionDigits:3}).format(Number(node.dataset.kg)/(weightUnit==='lb'?.45359237:1))+' '+weightUnit;}}
+  function weightText(kg,quantity,total,unit=weightUnit) {
+    const number=new Intl.NumberFormat(navigator.language,{maximumFractionDigits:3});
+    const weight=value=>number.format(value/(unit==='lb'?.45359237:1))+' '+unit;
+    if(Number.isSafeInteger(quantity)&&quantity>0) {
+      const pack=Number.isFinite(total)&&total>0?total:kg*quantity;
+      return 'Pack: '+number.format(quantity)+(quantity===1?' spool × ':' spools × ')+weight(kg)+' each · '+weight(pack)+' total';
+    }
+    return 'Spool weight: '+weight(kg)+' each · pack quantity unknown';
+  }
+  function updateWeights(){for(const node of weightNodes){if(!node.isConnected){weightNodes.delete(node);continue;}node.textContent=weightText(Number(node.dataset.kg),Number(node.dataset.quantity),Number(node.dataset.totalKg));}}
+
   EbayRuntime.local.get('finder:weightUnit').then(saved=>{weightUnit=saved['finder:weightUnit']==='lb'?'lb':'kg';updateWeights();});
   chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes['finder:weightUnit']){weightUnit=changes['finder:weightUnit'].newValue==='lb'?'lb':'kg';updateWeights();}});
   const css = `
@@ -453,7 +463,15 @@ globalThis.EbayCards = (() => {
     if(row.isAuction)field('Sale type','Auction — current bid; final price may change');
     const ambiguousTypes=EbayVariants.ambiguousFilamentTypes?.(row) || [];
     if(ambiguousTypes.length)field('Material','Not recognised types',`No variant choices are available. The title names ${ambiguousTypes.join(', ')}, so the actual filament type cannot be identified reliably.`);
-    if(Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0){const node=document.createElement('span');node.className='field';node.dataset.kg=row.spoolWeightKg;node.textContent='Spool weight: '+new Intl.NumberFormat(navigator.language,{maximumFractionDigits:3}).format(row.spoolWeightKg/(weightUnit==='lb'?.45359237:1))+' '+weightUnit;weightNodes.add(node);item.append(node);}
+    if(Number.isFinite(row.spoolWeightKg)&&row.spoolWeightKg>0){
+      const node=document.createElement('span');node.className='field';
+      const quantity=row.productAttributes?.packQuantity;
+      node.dataset.kg=row.spoolWeightKg;
+      if(Number.isSafeInteger(quantity))node.dataset.quantity=quantity;
+      if(Number.isFinite(row.packWeightKg))node.dataset.totalKg=row.packWeightKg;
+      node.textContent=weightText(row.spoolWeightKg,quantity,row.packWeightKg);
+      fields.push(node.textContent);weightNodes.add(node);item.append(node);
+    }
     field('Individual purchase',EbayVariants.displayPerKg(row,format),EbayVariants.priceTooltip(row));
     const coupon=EbayVariants.totalEstimate(row).coupon;if(coupon)field(coupon.source==='subtitle' ? 'Advertised coupon' : 'Coupon',`−${EbayVariants.couponLabel(coupon)}`,EbayVariants.priceTooltip(row));
     field('Bulk purchase*',EbayVariants.displayPerKg(row,format,true),EbayVariants.spoolTooltip(row,EbayVariants.spoolEstimate(row)),true);
