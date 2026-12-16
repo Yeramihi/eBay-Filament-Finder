@@ -203,7 +203,7 @@
       EbayCards.updateSort(entry,context.sortKey);
     });
   let renderGeneration = 0, disposed=false;
-  let llmBatchRunning=false,llmStopped=false;
+  let llmBatchRunning=false;
   let llmLimits={records:10,sessions:1};
   function applyLlmLimits(value){const v=value?.search;llmLimits={records:Math.max(1,Math.min(100,Number(v?.records)||10)),sessions:Math.max(1,Math.min(200,Number(v?.sessions)||1))};}
   EbayRuntime.local.get('finder:ai:limits').then(saved=>{applyLlmLimits(saved['finder:ai:limits']);render();});
@@ -295,13 +295,13 @@
     const hiddenSection=root.querySelector('.finder-hidden'),stockSection=root.querySelector('.finder-out-of-stock');
     hiddenSection.hidden=!hiddenEntries.length;hiddenSection.querySelector('summary').textContent=`Hidden (${hiddenEntries.length} listings)`;
     stockSection.hidden=!outOfStock.length;stockSection.querySelector('summary').textContent=`Out of stock variants (${outOfStock.length})`;
-    if(!EbayDock.isCollapsed()&&!llmBatchRunning&&!llmStopped) {
+    if(!EbayDock.isCollapsed()&&!llmBatchRunning) {
       const pendingWeights=visible.filter(row=>row.productAttributesVersion!==3&&!llmAttempted.has(llmKey(row))).slice(0,llmLimits.records*llmLimits.sessions);
       if(pendingWeights.length) {
         llmBatchRunning=true;
         for(const row of pendingWeights)llmAttempted.add(llmKey(row));
         EbayRuntime.sendMessage({type:'finder-enrich-visible',rows:pendingWeights.map(({url,id,label})=>({url,id,label}))})
-          .then(response=>{if(response?.stopped)llmStopped=true;}).catch(EbayRuntime.report).finally(()=>{llmBatchRunning=false;render();});
+          .catch(EbayRuntime.report).finally(()=>{llmBatchRunning=false;render();});
       }
     }
     const context={averages,sortKey};

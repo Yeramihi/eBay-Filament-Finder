@@ -27,7 +27,10 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   }
 
   if(message?.type==='finder-ai-terminate'&&sender.id===chrome.runtime.id&&chrome.runtime.getManifest().version_name?.endsWith('-dev')) {
-    EbayShareAttributes.terminateAll().then(respond);return true;
+    (async()=>{const result=await EbayShareAttributes.terminateAll();
+      const listing=/^https:\/\/(?:www\.)?ebay\.(?:co\.uk|com)\/itm\//.test(sender.url||'')?sender.url:null;
+      await EbayListingCache.resetAiWork(listing);return {...result,restartedListing:!!listing};
+    })().then(respond,error=>respond({error:error.message}));return true;
   }
   /* DEV_ONLY_END */
   if(message?.type==='finder-ai-status'&&sender.id===chrome.runtime.id){respond(EbayShareAttributes.getStatus());return;}

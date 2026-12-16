@@ -390,7 +390,7 @@ globalThis.EbayCards = (() => {
     if(chrome.runtime.getManifest().version_name?.endsWith('-dev')){
       const stopAI=document.createElement('button');stopAI.type='button';stopAI.className='finder-button';
       stopAI.textContent='Terminate all AI sessions (dev)';
-      stopAI.title='Destroy every model session and cancel queued analysis. Reload the extension to resume.';
+      stopAI.title='Cancel existing sessions and queued work. On a listing page, immediately restart analysis for this listing.';
       analysisStatus.after(stopAI);
       stopAI.addEventListener('click',async()=>{
         stopAI.disabled=true;
@@ -408,7 +408,7 @@ globalThis.EbayCards = (() => {
         if(!state)return;
         const n=value=>new Intl.NumberFormat().format(value||0);
         const active=state.activeSessions||state.outstandingRecords;
-        analysisStatus.textContent=state.stopped?'AI analysis: terminated (reload extension to resume)':active
+        analysisStatus.textContent=state.stopped?'AI analysis: cancelling current sessions…':active
           ? 'AI analysis: '+n(state.activeSessions)+' active sessions · '+n(state.outstandingRecords)+' records outstanding ('+n(state.queuedRecords)+' queued)'
           : 'AI analysis: idle';
         if(state.completedRecords)analysisStatus.textContent+=' · '+n(state.completedRecords)+' completed';

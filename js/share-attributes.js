@@ -14,7 +14,7 @@ globalThis.EbayShareAttributes = (() => {
     return limits;
   }
   async function terminateAll() {
-    stopped=true;epoch++;scanSession=null;
+    stopped=true;epoch++;scanSession=null;creating=null;
     for(const item of [...urgent.splice(0),...background.splice(0)])item.resolve([]);
     for(const item of listingWaiters.splice(0))item.resolve([]);
     for(const controller of creationControllers.values())controller?.abort();
@@ -22,6 +22,7 @@ globalThis.EbayShareAttributes = (() => {
     const sessions=[...ownedSessions];ownedSessions.clear();
     analysisJobs.clear();
     await Promise.allSettled(sessions.map(active=>Promise.resolve().then(()=>active.destroy())));
+    stopped=false;
     return {terminated:sessions.length};
   }
   function resume(){stopped=false;}
@@ -169,13 +170,14 @@ globalThis.EbayShareAttributes = (() => {
     if(stopped)return null;
     if(scanSession)return scanSession;
     if(creating)return creating;
-    creating=(async()=>{
+    const pending=(async()=>{
       await availability();
       if(state!=='available')return null;
       scanSession=await newSession();
       return scanSession;
     })();
-    try{return await creating;}finally{creating=null;}
+    creating=pending;
+    try{return await pending;}finally{if(creating===pending)creating=null;}
   }
   function validate(raw,title,variant,description='') {
     const source=normalize(title+' '+variant+' '+description),result={};

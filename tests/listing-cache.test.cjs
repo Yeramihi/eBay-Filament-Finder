@@ -130,3 +130,15 @@ test('filtered processing preserves cross-listing display order and reuses its d
   assert.equal(created,1);
   assert.equal((await h.api.get(url)).rows[0].packWeightKg,10);
 });
+test('clearing AI work restarts the current listing even when it was already queued and enriched',async()=>{
+  const calls=[];
+  const h=setup({}, {enrich:async(rows,onRow,options)=>{calls.push({rows,options});}});
+  const opened=Date.UTC(2026,11,16);
+  await h.api.refreshFromPage(url,[{...row,id:'1',title:'SUNLU'}],null,opened);
+  assert.equal(calls.length,1);
+  await h.api.resetAiWork(url);
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].options.force,true);
+  assert.equal(calls[1].options.mode,'listing');
+  assert.ok(calls[1].options.queueId);
+});

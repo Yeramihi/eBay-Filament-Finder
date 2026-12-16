@@ -129,7 +129,7 @@ globalThis.EbayListingCache = (() => {
   function enrichLater(value,result,options={}) {
     if(!result?.rows?.some(row=>options.force||row.productAttributesVersion!==3)||!globalThis.EbayShareAttributes?.enrich)return result;
     const url=canonical(value);
-    const jobKey=options.force?url+':page:'+options.pageOpenedAt:url;
+    const jobKey=options.force?url+':page:'+options.pageOpenedAt+':'+(options.queueId||0):url;
     if(enriching.has(jobKey))return result;
     enriching.add(jobKey);
     const rows=result.rows.map(row=>({...row})),fetchedAt=rows[0]?.fetchedAt;
@@ -211,6 +211,17 @@ globalThis.EbayListingCache = (() => {
     })().finally(()=>{catchUp=null;});
     return catchUp;
   }
+  let restartSequence=0;
+  async function resetAiWork(value) {
+    pageExtractions.clear();enriching.clear();
+    for(const key of [...searchSessions.keys()])await releaseSearchSession(key);
+    if(!value)return;
+    const url=canonical(value),result=await serial(()=>read(url));
+    if(!result?.rows?.length)return;
+    const entry=(await chrome.storage.local.get(prefix+url))[prefix+url];
+    pageExtractions.set(url,entry.pageOpenedAt);
+    enrichLater(url,result,{force:true,isolated:true,mode:'listing',queueId:++restartSequence,pageOpenedAt:entry.pageOpenedAt,current:()=>pageExtractions.get(url)===entry.pageOpenedAt});
+  }
   const remove=value=>serial(()=>chrome.storage.local.remove(prefix+canonical(value)));
   const markMissing=value=>serial(async()=>{
     const url=canonical(value);
@@ -240,5 +251,5 @@ globalThis.EbayListingCache = (() => {
     if(area==='local'&&changes[ageKey]) prune().catch(console.error);
   });
   prune().catch(console.error);
-  return {releaseSearchSession,enrichMissing,enrichVisible,get,getMany,getAll,getIndex,isMissing,forgetMissing,put,refreshFromPage,remove,markMissing,purge,canonical};
+  return {resetAiWork,releaseSearchSession,enrichMissing,enrichVisible,get,getMany,getAll,getIndex,isMissing,forgetMissing,put,refreshFromPage,remove,markMissing,purge,canonical};
 })();

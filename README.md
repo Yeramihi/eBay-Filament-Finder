@@ -63,8 +63,8 @@ over older listing batches waiting for a session; running requests finish first.
 
 The unpacked development manifest has a version name ending in `-dev`:
 - **Terminate all AI sessions (dev)** beside the analysis status aborts session
-  creation, destroys tracked sessions, cancels waiting work, and pauses analysis
-  until the extension is reloaded.
+  creation, destroys tracked sessions, cancels waiting work, and immediately allows new sessions. On a listing page it restarts analysis
+  for that listing after clearing the old backlog.
 - **Inspect AI (dev)** on each variant opens an independent session and shows
   its exact request, raw response, validated attributes, and timing. It never
   updates the variant or cache, and can be used after terminating queued work.

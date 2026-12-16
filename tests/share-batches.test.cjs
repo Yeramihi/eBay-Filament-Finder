@@ -148,10 +148,11 @@ test('dev inspection uses its own session and never mutates the record',async()=
   assert.equal(JSON.stringify(row),before);
   assert.equal(JSON.parse(result.request.prompt).listingTitle,row.title);
 });
-test('terminate aborts active creation and cancels queued work without restarting',async()=>{
+test('terminate cancels old work and permits a new scan session immediately',async()=>{
   const controllers=[],started=[];
   const context={AbortController,LanguageModel:{availability:async()=>'available',create:async options=>{
     controllers.push(options.signal);
+    if(controllers.length>1)return {destroy(){}};
     await new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(Error('Aborted'))));
     started.push(true);
   }}};
@@ -163,7 +164,7 @@ test('terminate aborts active creation and cancels queued work without restartin
   assert.equal(controllers.length,1);assert.equal(controllers[0].aborted,true);
   assert.equal(started.length,0);
   assert.equal(api.getStatus().outstandingRecords,0);
-  assert.equal(api.getStatus().stopped,true);
-  await api.enrich([{title:'C',label:'C'}]);
-  assert.equal(controllers.length,1);
+  assert.equal(api.getStatus().stopped,false);
+  assert.ok(await api.startScanSession());
+  assert.equal(controllers.length,2);
 });
