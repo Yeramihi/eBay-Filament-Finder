@@ -380,17 +380,28 @@
   // An explicitly opened listing replaces its entire saved variant set.
   // Expired data is also removed from the current results and deduplication set.
   chrome.storage.onChanged.addListener((changes,area)=>{
-    const updates=Object.entries(changes).filter(([key,c])=>key.startsWith('finder:cache:item:')&&c.oldValue?.fetchedAt===c.newValue?.fetchedAt&&c.newValue?.rows);
-    if(area==='local'&&updates.length===Object.keys(changes).length&&updates.length) {
-      const byUrl=new Map(updates.map(([key,c])=>[key.slice('finder:cache:item:'.length),c.newValue]));
+    if(area==='local') {
+      const updates=new Map(Object.entries(changes)
+        .filter(([key,c])=>key.startsWith('finder:cache:item:')&&Array.isArray(c.newValue?.rows))
+        .map(([key,c])=>[key.slice('finder:cache:item:'.length),c.newValue]));
+      let enriched=false;
       results=results.map(row=>{
-        const entry=byUrl.get(row.url);
-        if(!entry||entry.fetchedAt!==row.fetchedAt)return row;
+        let key=row.url;
+        try {const u=new URL(key);const id=u.pathname.match(/^\/itm\/(?:[^/]+\/)?(\d+)/)?.[1];if(id)key=u.origin+'/itm/'+id;}catch{}
+        const entry=updates.get(key);
+        if(!entry||Number.isFinite(row.fetchedAt)&&entry.fetchedAt<row.fetchedAt)return row;
         const updated=entry.rows.find(r=>String(r.id??'')===String(row.id??'')&&r.label===row.label);
-        return updated?{...row,...updated}:row;
+        if(!updated||updated.productAttributesVersion!==1||
+          (row.productAttributesVersion===1&&row.spoolWeightKg===updated.spoolWeightKg&&JSON.stringify(row.productAttributes)===JSON.stringify(updated.productAttributes)))return row;
+        enriched=true;
+        // Replace the row identity so the virtual view rebuilds its price fields.
+        return {...row,productAttributes:updated.productAttributes,productAttributesVersion:1,spoolWeightKg:updated.spoolWeightKg};
       });
-      render();
-      return;
+      if(enriched) {
+        cacheRevision++;
+        render();
+        if([...updates.values()].every(entry=>entry.rows.some(row=>row.productAttributesVersion===1)))return;
+      }
     }
 
     if(area!=='local') return;

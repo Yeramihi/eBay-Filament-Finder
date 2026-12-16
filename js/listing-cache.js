@@ -126,6 +126,7 @@ globalThis.EbayListingCache = (() => {
     const rows=result.rows.map(row=>({...row})),fetchedAt=rows[0]?.fetchedAt;
     EbayShareAttributes.enrich(rows,async enriched=>serial(async()=>{
       const key=prefix+url,saved=(await chrome.storage.local.get(key))[key];
+      if(rows.every(row=>row.productAttributesVersion===1))enriching.delete(url);
       if(!saved||saved.fetchedAt!==fetchedAt)return;
       let changed=false;
       saved.rows=saved.rows.map(row=>{
