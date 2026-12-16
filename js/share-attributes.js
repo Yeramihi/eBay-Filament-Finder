@@ -47,17 +47,15 @@ For each non-null attribute, provide a short exact quote from the listing title 
     if(recent.has(key))return {state,attributes:recent.get(key)};
     if(busy)return {state:'busy',attributes:null};
     busy=true;
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),60000);
     let session;
     try {
-      session=await LanguageModel.create({...options,signal:controller.signal,initialPrompts:[{role:'system',content:instructions}]});
-      const output=await session.prompt(JSON.stringify({listingTitle:title,selectedVariant:variant}),{signal:controller.signal,responseConstraint:schema});
+      session=await LanguageModel.create({...options,initialPrompts:[{role:'system',content:instructions}]});
+      const output=await session.prompt(JSON.stringify({listingTitle:title,selectedVariant:variant}),{responseConstraint:schema});
       const attributes=validate(JSON.parse(output),title,variant);
       if(Object.keys(attributes).length){recent.set(key,attributes);if(recent.size>32)recent.delete(recent.keys().next().value);}
       return {state,attributes};
-    } catch(error) {return {state:'failed',attributes:null,reason:controller.signal.aborted?'timeout':'extraction-error',errorName:String(error?.name||'Error'),errorMessage:String(error?.message||'Extraction failed').slice(0,300)};}
-    finally {busy=false;clearTimeout(timer);try{session?.destroy();}catch{}}
+    } catch(error) {return {state:'failed',attributes:null,errorName:String(error?.name||'Error'),errorMessage:String(error?.message||'Extraction failed').slice(0,300)};}
+    finally {busy=false;try{session?.destroy();}catch{}}
   }
   // Called only from an explicit button in a visible extension page so Chrome
   // can enforce activation/consent and own the model download lifecycle.

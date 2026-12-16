@@ -1,9 +1,9 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-function setup({state='available',output,fail,model=true,fastTimeout=false}={}){
+function setup({state='available',output,fail,model=true}={}){
  const calls={available:0,create:0,prompt:[],destroy:0};
- const context={AbortController,setTimeout:(fn,ms)=>setTimeout(fn,fastTimeout&&ms===60000?0:ms),clearTimeout,LanguageModel:model?{
+ const context={LanguageModel:model?{
   availability:async options=>{calls.available++;assert.equal(options.expectedInputs[0].type,'text');return state;},
   create:async options=>{calls.create++;if(fail==='create')throw Error('No model');if(options.monitor)options.monitor({addEventListener:(event,fn)=>{assert.equal(event,'downloadprogress');fn({loaded:.5});}});return {
    prompt:async(input,options)=>{calls.prompt.push({input,options});if(typeof output==='function')return output(input,options);if(fail==='prompt')throw Error('Inference failed');return typeof output==='string'?output:JSON.stringify(output);},
@@ -50,8 +50,4 @@ test('concurrent extraction falls back rather than opening multiple model sessio
  const first=h.api.extract(title,variant);await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal((await h.api.extract('Other title','PETG')).state,'busy');assert.equal(h.calls.create,1);
  finish(JSON.stringify(output));assert.equal((await first).attributes.colour,'Silk Grey');assert.equal(h.calls.destroy,1);
-});
-test('timed out inference aborts and destroys the session',async()=>{
- const h=setup({fastTimeout:true,output:(input,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('Cancelled'))))});
- const result=await h.api.extract(title,variant);assert.equal(result.state,'failed');assert.equal(result.reason,'timeout');assert.equal(h.calls.destroy,1);
 });

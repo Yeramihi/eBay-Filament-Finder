@@ -128,6 +128,11 @@ globalThis.EbayShare = (() => {
   }
 
   const css = `
+    @media (prefers-reduced-motion: no-preference) {
+      .finder-share-retrieving { animation: finder-share-pulse 1.6s ease-in-out infinite; }
+      @keyframes finder-share-pulse { 50% { opacity: .7; } }
+    }
+
     .finder-share-popover{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:390px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;padding:16px;border:1px solid #aab7c7;border-radius:12px;background:#fff;color:#18212f;box-shadow:0 8px 32px #17365d44;font:13px/1.5 system-ui;white-space:normal;overflow-wrap:anywhere;text-align:left}
     .finder-share-popover *{box-sizing:border-box}.finder-share-popover [hidden]{display:none!important}.finder-share-popover h2{margin:0;font-size:18px;color:#17365d}.finder-share-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.finder-share-popover p{margin:8px 0}.finder-share-popover label{display:block;margin:12px 0 5px;font-weight:650}.finder-share-popover textarea{display:block;width:100%;min-height:150px;resize:vertical;padding:9px;border:1px solid #aab7c7;border-radius:6px;background:#fff;color:#18212f;font:13px/1.5 system-ui}.finder-share-url{display:block;padding:8px;border:1px solid #d7e1ed;border-radius:6px;background:#f4f7fb;color:#17365d;font:12px system-ui;user-select:all}.finder-share-actions,.finder-share-destinations{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.finder-share-popover button,.finder-share-destinations a{display:inline-block;min-height:32px;padding:6px 10px;border:1px solid #aab7c7;border-radius:6px;background:#f4f7fb;color:#17365d;font:600 12px/1.5 system-ui;text-decoration:none;cursor:pointer}.finder-share-destinations a:hover,.finder-share-popover button:hover{background:#e6eff9}.finder-share-popover button:disabled{opacity:.55;cursor:wait}.finder-share-status a{color:#205ba0;text-decoration:underline}.finder-share-popover :focus-visible{outline:3px solid #2563eb;outline-offset:2px}.finder-share-note,.finder-share-status{font-size:12px;color:#52667b}.finder-share-status:empty{display:none}
   `;
@@ -234,10 +239,12 @@ globalThis.EbayShare = (() => {
     window.addEventListener('resize',position);window.addEventListener('scroll',scroll,true);
     active={button,popup,dismiss};position();exit.focus();
     if(typeof globalThis.EbayRuntime?.sendMessage==='function') {
-      aiNote.textContent='Checking optional local product details…';
+      aiNote.textContent='Retrieving additional information…';
+      aiNote.className='finder-share-note finder-share-retrieving';
       const needed=fields.some(key=>deal.attributes[key]==null);
       EbayRuntime.sendMessage({type:'finder-share-attributes',title:clean(row.title).slice(0,2000),variant:clean(row.label).slice(0,3000),needed}).then(response=>{
         if(closed)return;
+        aiNote.className='finder-share-note';
         if(response?.state==='downloadable') {
           aiNote.textContent='Optional local product extraction needs a Chrome model download. Your post is ready using the listing and selected variant.';
           enableAI.hidden=false;
@@ -253,13 +260,13 @@ globalThis.EbayShare = (() => {
           const reasons={
             busy:'Another local extraction is running. This post is ready using the listing and selected variant.',
             unavailable:'Chrome’s local model is unavailable in this browser. This post is ready using the listing and selected variant.',
-            failed:response?.reason==='timeout'?'Local extraction took too long. This post is ready using the listing and selected variant.':`Local extraction failed (${response?.errorName||'model error'}). This post is ready using the listing and selected variant.`,
+            failed:`Local extraction failed (${response?.errorName||'model error'}). This post is ready using the listing and selected variant.`,
             available:'The local model could not reliably identify additional attributes. This post is ready using the listing and selected variant.'
           };
           aiNote.textContent=needed?(reasons[response?.state]||'Local extraction could not be reached. This post is ready using the listing and selected variant.'):'Using product details supplied with the listing.';
         }
         position();
-      }).catch(()=>{if(!closed){aiNote.textContent='Using the listing and selected variant. Sharing works without local AI.';position();}});
+      }).catch(()=>{if(!closed){aiNote.className='finder-share-note';aiNote.textContent='Using the listing and selected variant. Sharing works without local AI.';position();}});
     }
   }
   function close() {active?.dismiss();}

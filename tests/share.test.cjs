@@ -139,6 +139,7 @@ test('sharing opens immediately during model checks/downloads and offers an expl
  let resolve;const messages=[];
  const h=panelHarness({sendMessage:message=>{messages.push(message);return message.type==='finder-share-attributes'?new Promise(done=>resolve=done):Promise.resolve({opened:true});}});
  await h.start();assert.match(h.draft().value,/🔥 Filament Deal/);assert.ok(h.find('Facebook · copy + open'));
+ assert.match(h.find('Retrieving additional information…').className,/finder-share-retrieving/);
  assert.equal(messages[0].title,'PLA filament');assert.equal(messages[0].variant,'Yellow 1 kg');assert.equal(Object.hasOwn(messages[0],'amount'),false);
  resolve({state:'downloadable',attributes:null});await new Promise(done=>setTimeout(done,0));
  assert.equal(h.find('Set up local product details').hidden,false);
