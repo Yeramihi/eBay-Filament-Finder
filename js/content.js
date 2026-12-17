@@ -6,11 +6,22 @@
   try { if ((await EbayRuntime.sendMessage({type:'visible-scan-context'}))?.scan) return; }
   catch { /* Normal browsing remains available if the worker is unavailable. */ }
   const listingUrl = location.href;
-  const variantUrlKey=()=>{
-    try { const current=new URL(location.href);return `${current.pathname}?var=${current.searchParams.get('var')||''}`; }
+  let latestVariantUrl=location.href;
+  const readVariantUrl=()=>{
+    const bridged=document.documentElement?.getAttribute('data-ebay-finder-variant-url');
+    if(bridged) {
+      try {
+        const candidate=new URL(bridged,location.href);
+        if(candidate.origin===location.origin&&candidate.pathname===location.pathname)latestVariantUrl=candidate.href;
+      } catch {}
+    }
+    return latestVariantUrl;
+  };
+  const variantUrlKey=(url=readVariantUrl())=>{
+    try { const current=new URL(url);return `${current.pathname}?var=${current.searchParams.get('var')||''}`; }
     catch { return location.href; }
   };
-  let lastVariantUrlKey=variantUrlKey();
+  let lastVariantUrlKey=variantUrlKey(latestVariantUrl);
   const pageOpenedAt=Number.isFinite(performance.timeOrigin) ? performance.timeOrigin : Date.now();
   let listingMissing=false;
   async function removeMissingListing() {
@@ -26,6 +37,9 @@
     try {filamentRelevant=(await EbayRuntime.sendMessage({type:'finder-listing-relevance',html:document.documentElement.outerHTML}))?.relevant===true;} catch {}
   }
   let manuallyOpened=false, cacheSuppressed=false;
+  // Shared by the listing renderer and page-level eBay selection observers.
+  let initialHighlightPending=true;
+  let variantRefreshTimer;
   EbayDock.setAutoCollapsed(!filamentRelevant);
   let comparisonBaseline;
   try {
@@ -213,8 +227,6 @@
     let sortTouched = false;
     let filters = [];
     let selecting = false;
-    let initialHighlightPending=true;
-    let variantRefreshTimer;
 
     function formatPrice(row) {
       if (typeof row.amount !== "number") return "Unknown";
@@ -236,7 +248,7 @@
       const visible = rows.filter(row => EbayVariants.matches(row.label, filters));
       // eBay can change the selected variation in place and update the URL
       // without reloading this document, so never use the captured initial URL.
-      const selectedRow=EbayVariants.selectedVariant?.(rows,document,location.href)||null;
+      const selectedRow=EbayVariants.selectedVariant?.(rows,document,readVariantUrl())||null;
 
       const average = EbayVariants.matchingAverage(visible);
       visible.sort((a, b) => {
@@ -272,11 +284,18 @@
       for (const [entry,average] of averageUpdates) EbayCards.updateAverage(entry,average,formatPrice,sortKey);
       EbayCards.showEntries(root, entries, outOfStock);
       if(initialHighlightPending&&document.readyState==='complete') {
-        initialHighlightPending=false;
         const selectedEntry=selectedRow&&rowElements.get(selectedRow);
         const stockSection=selectedEntry?.closest('details.finder-out-of-stock');
         if(stockSection)stockSection.open=true;
-        selectedEntry?.scrollIntoView?.({block:'center',inline:'nearest',behavior:'smooth'});
+        if(selectedEntry?.isConnected) {
+          initialHighlightPending=false;
+          const scroller=root.querySelector('.finder-results');
+          const entryRect=selectedEntry.getBoundingClientRect(),scrollerRect=scroller?.getBoundingClientRect();
+          if(scroller&&scrollerRect) {
+            const centeredTop=scroller.scrollTop+entryRect.top-scrollerRect.top-(scroller.clientHeight-entryRect.height)/2;
+            scroller.scrollTo({top:Math.max(0,centeredTop),behavior:'auto'});
+          }
+        }
       }
       status.classList.remove('error');
       status.textContent=rows.length===1&&rows[0].singleItem?'Listing information':`${visible.length} of ${rows.length} variants`;
@@ -482,7 +501,7 @@
     }
     clearTimeout(scheduled);scheduled=setTimeout(refresh,500);
   });
-  observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['value','aria-selected']});
+  observer.observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['value','aria-selected','data-ebay-finder-variant-url']});
   // Hydration may change script text without an observable child-list update.
   // Re-read briefly after load; unchanged data is never written repeatedly.
   let hydrationReads=0;
@@ -492,14 +511,16 @@
   },1000);
   // pushState/replaceState do not emit popstate, so watch the selected
   // variation ID in the address bar while the listing remains open.
-  const variantUrlTimer=setInterval(()=>{
-    const next=variantUrlKey();
+  const onVariantUrlChange=()=>{
+    const next=variantUrlKey(readVariantUrl());
     if(next===lastVariantUrlKey) return;
     lastVariantUrlKey=next;
     initialHighlightPending=true;
     refresh(true);
-  },200);
+  };
+  window.addEventListener('ebay-finder-variant-url-change',onVariantUrlChange);
+  const variantUrlTimer=setInterval(onVariantUrlChange,200);
   window.addEventListener('pagehide',()=>clearInterval(hydrationTimer),{once:true});
   window.addEventListener('pagehide',()=>clearInterval(variantUrlTimer),{once:true});
-  EbayRuntime.onDispose(()=>{listingMissing=true;clearInterval(hydrationTimer);clearInterval(variantUrlTimer);clearTimeout(scheduled);clearTimeout(cacheSaveTimer);clearTimeout(variantRefreshTimer);document.removeEventListener('click',onVariantInteraction,true);document.removeEventListener('change',onVariantInteraction,true);observer.disconnect();});
+  EbayRuntime.onDispose(()=>{listingMissing=true;clearInterval(hydrationTimer);clearInterval(variantUrlTimer);clearTimeout(scheduled);clearTimeout(cacheSaveTimer);clearTimeout(variantRefreshTimer);document.removeEventListener('click',onVariantInteraction,true);document.removeEventListener('change',onVariantInteraction,true);window.removeEventListener('ebay-finder-variant-url-change',onVariantUrlChange);observer.disconnect();});
 })();

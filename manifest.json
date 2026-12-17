@@ -21,6 +21,17 @@
         "https://*.ebay.com/itm/*"
       ],
       "js": [
+        "js/page-variant-watch.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.ebay.co.uk/itm/*",
+        "https://*.ebay.com/itm/*"
+      ],
+      "js": [
         "js/variants.js",
         "js/dock.js",
         "js/settings.js",
