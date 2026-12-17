@@ -149,10 +149,11 @@ test('variant model stock counts and listing availability text are attached only
   assert.equal(api.currentAvailability({querySelector:()=>({textContent:'More than 10 available'})}).availableQuantity,11);
   assert.equal(api.currentAvailability({querySelector:()=>({textContent:'Limited quantity available'})}),null);
 });
-test('listing selection prefers the live option controls and falls back to the URL on load',()=>{
+test('listing selection follows the URL variant ID before stale controls and falls back to controls',()=>{
   const rows=[{id:'123',values:['PLA','Blue']},{id:'456',values:['PETG','Red']}];
   const page={querySelectorAll:()=>[{value:'PETG'},{value:'Red'}]};
-  assert.equal(api.selectedVariant(rows,page,'https://www.ebay.co.uk/itm/1?var=123'),rows[1]);
+  assert.equal(api.selectedVariant(rows,page,'https://www.ebay.co.uk/itm/1?var=123'),rows[0]);
+  assert.equal(api.selectedVariant(rows,page,'https://www.ebay.co.uk/itm/1?var=456'),rows[1]);
   assert.equal(api.selectedVariant(rows,{querySelectorAll:()=>[{value:'Select'},{value:''}]},'https://www.ebay.co.uk/itm/1?var=123'),rows[0]);
   assert.equal(api.selectedVariant(rows,{querySelectorAll:()=>[{value:'Select'}]},'https://www.ebay.co.uk/itm/1'),null);
 });

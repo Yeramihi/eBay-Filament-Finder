@@ -104,6 +104,13 @@ globalThis.EbayVariants = (() => {
   }
   function selectedVariant(rows,source,url) {
     if(!rows?.length) return null;
+    // eBay updates this identifier with pushState/replaceState when the buyer
+    // changes a variation without reloading. Prefer it over controls that can
+    // briefly retain the previous option while eBay updates the purchase panel.
+    let variantId;
+    try{variantId=new URL(url||globalThis.location?.href).searchParams.get('var');}catch{}
+    const urlMatch=variantId&&rows.find(row=>String(row.id)===variantId);
+    if(urlMatch) return urlMatch;
     const controls=Array.from(source?.querySelectorAll?.('.x-sku button[aria-haspopup="listbox"]')||[]);
     const normalise=value=>String(value||'').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase();
     if(controls.length) {
@@ -113,9 +120,7 @@ globalThis.EbayVariants = (() => {
         if(match) return match;
       }
     }
-    let variantId;
-    try{variantId=new URL(url||globalThis.location?.href).searchParams.get('var');}catch{}
-    return variantId?rows.find(row=>String(row.id)===variantId)||null:null;
+    return null;
   }
 
   function getRows(scripts) {

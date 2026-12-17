@@ -6,6 +6,11 @@
   try { if ((await EbayRuntime.sendMessage({type:'visible-scan-context'}))?.scan) return; }
   catch { /* Normal browsing remains available if the worker is unavailable. */ }
   const listingUrl = location.href;
+  const variantUrlKey=()=>{
+    try { const current=new URL(location.href);return `${current.pathname}?var=${current.searchParams.get('var')||''}`; }
+    catch { return location.href; }
+  };
+  let lastVariantUrlKey=variantUrlKey();
   const pageOpenedAt=Number.isFinite(performance.timeOrigin) ? performance.timeOrigin : Date.now();
   let listingMissing=false;
   async function removeMissingListing() {
@@ -447,12 +452,12 @@
     const path=event.composedPath?.()||[event.target];
     const selectedOption=path.some(node=>node?.matches?.('[role="option"][data-sku-value-name]'));
     if(!event.target?.closest?.('.x-sku')&&!selectedOption)return;
-    initialHighlightPending=false;
+    initialHighlightPending=true;
     clearTimeout(variantRefreshTimer);variantRefreshTimer=setTimeout(()=>refresh(true),60);
   }
   document.addEventListener('click',onVariantInteraction,true);
   document.addEventListener('change',onVariantInteraction,true);
-  window.addEventListener('popstate',()=>{initialHighlightPending=false;refresh(true);});
+  window.addEventListener('popstate',()=>{initialHighlightPending=true;refresh(true);});
   window.addEventListener('load',()=>{if(initialHighlightPending)refresh(true);},{once:true});
   EbayDock.onToggle?.(collapsed=>{
     if(collapsed || cacheSuppressed) return;
@@ -470,7 +475,7 @@
     const selectionChanged=records.some(record=>
       isVariantNode(record.target)||[...Array.from(record.addedNodes||[]),...Array.from(record.removedNodes||[])].some(isVariantNode));
     if(selectionChanged) {
-      initialHighlightPending=false;
+      initialHighlightPending=true;
       clearTimeout(variantRefreshTimer);
       variantRefreshTimer=setTimeout(()=>refresh(true),0);
       return;
@@ -485,6 +490,16 @@
     refresh();
     if(++hydrationReads>=15) clearInterval(hydrationTimer);
   },1000);
+  // pushState/replaceState do not emit popstate, so watch the selected
+  // variation ID in the address bar while the listing remains open.
+  const variantUrlTimer=setInterval(()=>{
+    const next=variantUrlKey();
+    if(next===lastVariantUrlKey) return;
+    lastVariantUrlKey=next;
+    initialHighlightPending=true;
+    refresh(true);
+  },200);
   window.addEventListener('pagehide',()=>clearInterval(hydrationTimer),{once:true});
-  EbayRuntime.onDispose(()=>{listingMissing=true;clearInterval(hydrationTimer);clearTimeout(scheduled);clearTimeout(cacheSaveTimer);clearTimeout(variantRefreshTimer);document.removeEventListener('click',onVariantInteraction,true);document.removeEventListener('change',onVariantInteraction,true);observer.disconnect();});
+  window.addEventListener('pagehide',()=>clearInterval(variantUrlTimer),{once:true});
+  EbayRuntime.onDispose(()=>{listingMissing=true;clearInterval(hydrationTimer);clearInterval(variantUrlTimer);clearTimeout(scheduled);clearTimeout(cacheSaveTimer);clearTimeout(variantRefreshTimer);document.removeEventListener('click',onVariantInteraction,true);document.removeEventListener('change',onVariantInteraction,true);observer.disconnect();});
 })();
