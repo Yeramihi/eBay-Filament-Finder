@@ -197,7 +197,7 @@
     });
     const input = root.querySelector("input");
     const status = root.querySelector(".status");
-    const syncSort = EbayCards.controls(root,[['label','Variant'],['total','Individual purchase'],['spool','Bulk purchase*']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();});
+    const syncSort = EbayCards.controls(root,[['label','Variant'],['total','Individual purchase'],['spool','Bulk: item price'],['spoolOrder','Bulk: minimum spend required']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();});
     const collator = new Intl.Collator(undefined, {
       sensitivity: "base",
       numeric: true
@@ -231,6 +231,7 @@
       const average = EbayVariants.matchingAverage(visible);
       visible.sort((a, b) => {
         if (sortKey === 'spool') return EbayVariants.compareSpool(a,b,ascending);
+        if (sortKey === 'spoolOrder') return EbayVariants.compareSpoolOrder(a,b,ascending);
         if (['amount','postage','total'].includes(sortKey)) return EbayVariants.comparePrice(a,b,sortKey,ascending);
 
         const result = collator.compare(a.label, b.label);
@@ -289,7 +290,7 @@
       render();
     });
     function applySavedSort(saved) {
-      if (!saved || !['label','amount','postage','total','spool'].includes(saved.key) || typeof saved.ascending !== 'boolean') return;
+      if (!saved || !['label','amount','postage','total','spool','spoolOrder'].includes(saved.key) || typeof saved.ascending !== 'boolean') return;
       sortKey = ['amount','postage'].includes(saved.key) ? 'total' : saved.key; ascending = saved.ascending; render();
     }
     EbayDock.onSortChange(saved => {

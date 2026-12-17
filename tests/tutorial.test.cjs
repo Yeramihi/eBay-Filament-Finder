@@ -20,7 +20,7 @@ test('tutorial advances on real actions, supports Back, and removes listeners on
   const buttons=[new Element(),new Element(),new Element()];
   const parts=Object.fromEntries(['.card','.spot','.missing','.progress','h2','.copy'].map(s=>[s,new Element()]));
   const ui={querySelector:s=>parts[s],querySelectorAll:()=>buttons};
-  const targets=Object.fromEntries(['.finder-toggle-row','.scan','.scan-status','.finder-toolbar','.apply-filters','.finder-sort select','.finder-results'].map(s=>[s,new Element()]));
+  const targets=Object.fromEntries(['.finder-toggle-row','.scan','.scan-status','.finder-toolbar','.apply-filters','.finder-sort select','.finder-sort-direction','.finder-results'].map(s=>[s,new Element()]));
   const root={host:new Element(),querySelector:s=>targets[s]};
   const launcher=new Element(),window=new Element();
   let overlay,disposer,disconnected=false;

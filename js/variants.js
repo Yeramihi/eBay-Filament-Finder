@@ -427,7 +427,7 @@ globalThis.EbayVariants = (() => {
   const spoolEstimates = new WeakMap();
   function spoolEstimate(row) {
     const cached = spoolEstimates.get(row);
-    if (cached && cached.title === row.title && cached.base === row.amount && cached.postage === row.postage && cached.total === row.total && cached.coupon === row.coupon && cached.volumePricing === row.volumePricing && cached.bannerOffer === row.bannerOffer) return cached.estimate;
+    if (cached && cached.title === row.title && cached.base === row.amount && cached.postage === row.postage && cached.total === row.total && cached.currency===row.currency && cached.approximate===row.approximate && cached.totalApproximate===row.totalApproximate && cached.postageApproximate===row.postageApproximate && cached.coupon === row.coupon && cached.volumePricing === row.volumePricing && cached.bannerOffer === row.bannerOffer) return cached.estimate;
     const title = String(row.title || '').normalize('NFKC');
     const offers = [];
     const separator = /\bbuy\s+(\d+)\s*[,;:\-–—]?\s*(?:pay\s+(\d+)\b|get\s+(\d+)\s+free\b|save\s+(\d+(?:\.\d+)?)\s*%)/gi;
@@ -490,8 +490,14 @@ globalThis.EbayVariants = (() => {
         const saving = couponSaving(coupon,subtotal);
         return (subtotal - saving + (hasPostage ? row.postage : 0)) / spools;
       })() : base) * 100) / 100 : undefined;
-    const estimate = {amount, recognised, offer, coupon,shippingUnknown:recognised ? !hasPostage : !hasTotal};
-    spoolEstimates.set(row,{title:row.title,base:row.amount,postage:row.postage,total:row.total,coupon:row.coupon,volumePricing:row.volumePricing,bannerOffer:row.bannerOffer,estimate});
+    const orderQuantity=offer?.spools||1;
+    const orderBase=recognised
+      ? offerSubtotal(row,offer)-couponSaving(coupon,offerSubtotal(row,offer))+(hasPostage?row.postage:0)
+      : hasTotal?row.total:row.amount;
+    const orderTotal=typeof orderBase==='number'&&Number.isFinite(orderBase)?Math.round(orderBase*100)/100:undefined;
+    const estimate = {amount, recognised, offer, coupon,shippingUnknown:recognised ? !hasPostage : !hasTotal,
+      orderQuantity,orderTotal,orderTotalApproximate:row.totalApproximate||row.approximate||row.postageApproximate};
+    spoolEstimates.set(row,{title:row.title,base:row.amount,postage:row.postage,total:row.total,currency:row.currency,approximate:row.approximate,totalApproximate:row.totalApproximate,postageApproximate:row.postageApproximate,coupon:row.coupon,volumePricing:row.volumePricing,bannerOffer:row.bannerOffer,estimate});
     return estimate;
   }
   function spoolTooltip(row, estimate) {
@@ -500,7 +506,8 @@ globalThis.EbayVariants = (() => {
       : 'No unambiguous supported offer recognised; showing the regular total, including recognised postage.';
     const offerNote=estimate.offer?.source==='banner' ? `\nOffer shown in eBay’s listing banner.${estimate.offer.code ? ` Enter code ${estimate.offer.code} at checkout.` : ''}${estimate.offer.maxSaving!==undefined ? ` Maximum saving: ${formatCurrency(estimate.offer.maxSaving,estimate.offer.currency)} per order.` : ''} Assumes equally priced eligible items; check the offer terms for mixing variants, quantity requirements and eligibility.${estimate.offer.termsUrl ? ` Terms: ${estimate.offer.termsUrl}` : ''}${row.coupon&&estimate.offer.code ? ' A separate coupon is not stacked with this code-required offer.' : ''}` : '';
     const couponNote = estimate.coupon ? `\nIncludes ${estimate.coupon.source==='subtitle' ? 'seller-advertised' : 'eBay'} coupon: ${couponLabel(estimate.coupon)} off the item subtotal after multi-buy discounts, before postage.${Number.isFinite(estimate.coupon.maxSaving) ? ` Maximum coupon saving: ${formatCurrency(estimate.coupon.maxSaving,estimate.coupon.capCurrency)} once per order, not per item.` : ''}${Number.isFinite(estimate.coupon.amount) ? ' The fixed voucher is deducted once from the order total, not from every item.' : ''}${estimate.coupon.code ? ` Code: ${estimate.coupon.code}.` : ''} Check the coupon details on the listing page for maximum savings, minimum spend, expiry, eligibility and whether offers combine. Enter the code at checkout and verify manually.` : '';
-    return `Experimental estimate — check the offer, required quantity, eligibility, spool size and delivery manually before buying.\n${estimate.coupon && !estimate.offer ? 'One item at the regular price before coupon.' : calculation}${offerNote}${couponNote}\nRecognised postage is added once after discounts, then divided across the offer quantity. Delivery charges for a multi-item order may differ.`;
+    const orderText=Number.isFinite(estimate.orderTotal)?formatCurrency(estimate.orderTotal,row.currency):'unknown';
+    return `Experimental estimate — check the offer, required quantity, eligibility, spool size and delivery manually before buying.\n${estimate.coupon && !estimate.offer ? 'One item at the regular price before coupon.' : calculation}\nEstimated minimum order spend: ${orderText} for ${estimate.orderQuantity} ${estimate.offer?.identical?'identical items':'items'}.${estimate.shippingUnknown?' Postage is unknown and excluded.':''}${offerNote}${couponNote}\nRecognised postage is added once after discounts, then divided across the offer quantity. Delivery charges for a multi-item order may differ.`;
   }
 
   function trimPriceNote(note) {
@@ -536,6 +543,13 @@ globalThis.EbayVariants = (() => {
     }
     return comparePrice(sortable(a),sortable(b),'spool',ascending);
   }
+  function compareSpoolOrder(a,b,ascending) {
+    const left=spoolEstimate(a),right=spoolEstimate(b);
+    return comparePrice(
+      {currency:a.currency,orderTotal:left.orderTotal,title:a.title,label:a.label},
+      {currency:b.currency,orderTotal:right.orderTotal,title:b.title,label:b.label},
+      'orderTotal',ascending);
+  }
   // The caller supplies the full filtered set, before display sorting or batching.
   function matchingAverage(rows) {
     const available = rows.filter(row => row.inStock && !row.outOfStock &&
@@ -566,12 +580,19 @@ globalThis.EbayVariants = (() => {
       (priced.length * offer.spools)) / 100 : null;
     const discountedAverage=Math.round(estimates.reduce((sum,{estimate})=>sum+Math.round(estimate.amount*100),0)/estimates.length)/100;
     const coupons=[...new Map(estimates.filter(({estimate})=>estimate.coupon).map(({estimate})=>[JSON.stringify(estimate.coupon),estimate.coupon])).values()];
+    const minimumOrders=estimates.map(({estimate})=>({quantity:estimate.orderQuantity,total:estimate.orderTotal})).filter(order=>Number.isFinite(order.total));
+    const orderQuantities=new Set(minimumOrders.map(order=>order.quantity));
+    const minimumOrder=minimumOrders.length?{quantity:orderQuantities.size===1?minimumOrders[0].quantity:null,
+      cheapest:minimumOrders.reduce((a,b)=>a.total<=b.total?a:b),expensive:minimumOrders.reduce((a,b)=>a.total>=b.total?a:b),varies:orderQuantities.size!==1,
+      shippingUnknown:estimates.some(({estimate})=>estimate.shippingUnknown)}:null;
     return {amount:offerAverage ?? discountedAverage,baseAmount:amount,coupons,shippingUnknown:estimates.some(({estimate})=>estimate.shippingUnknown),perVariant:!compatible,currency:available[0].currency,count:available.length,
+      minimumOrder,
       approximate:available.some(row => row.approximate||row.totalApproximate||row.postageApproximate),
       offer:compatible ? {quantity:offer.spools,identical:offer.identical,
         average:offerAverage,
         cheapest:priced.reduce((a,b) => a.total <= b.total ? a : b),
         expensive:priced.reduce((a,b) => a.total >= b.total ? a : b),
+        minimumOrder:priced.reduce((a,b)=>a.total<=b.total?a:b),
         shippingUnknown:estimates.some(({estimate}) => estimate.shippingUnknown),
         coupon:first.coupon,code:offer.code,maxSaving:offer.maxSaving,termsUrl:offer.termsUrl,conditional:offer.source==='banner'||!!first.coupon?.conditional} : null};
   }
@@ -952,5 +973,5 @@ globalThis.EbayVariants = (() => {
     const title=/<h[12]\b[^>]*data-testid\s*=\s*(?:"dp-error-banner-container-title-[^"]*"|'dp-error-banner-container-title-[^']*'|dp-error-banner-container-title-[^\s>]+)[^>]*>([\s\S]*?)<\/h[12]\s*>/i.exec(markup);
     return !!title && /^we looked everywhere!?$/i.test(title[1].replace(/<[^>]*>/g,' ').trim()) && /looks like this page is missing\./i.test(markup.slice(title.index,title.index+1500).replace(/<[^>]*>/g,' '));
   }
-  return { getBannerOffer,withBannerOffers,isMissingListing, couponLabel, matchingAverage, trimPriceNote, withVolumePricing, spoolLabel, totalEstimate, getCoupon, compareSpool, formatCurrency, spoolEstimate, spoolTooltip, displaySpool, displayTotal, priceTooltip, getPostage, withPostage, comparePrice, getRows, getSingleItemRows, isAuctionListing, hasFilamentText, listingFilamentInfo, ambiguousFilamentTypes, formatQueryInput, attachQueryFormatting, normalizeSearchText, queryError, attachQueryValidation, attachClearInput, terms, matches };
+  return { getBannerOffer,withBannerOffers,isMissingListing, couponLabel, matchingAverage, trimPriceNote, withVolumePricing, spoolLabel, totalEstimate, getCoupon, compareSpool, compareSpoolOrder, formatCurrency, spoolEstimate, spoolTooltip, displaySpool, displayTotal, priceTooltip, getPostage, withPostage, comparePrice, getRows, getSingleItemRows, isAuctionListing, hasFilamentText, listingFilamentInfo, ambiguousFilamentTypes, formatQueryInput, attachQueryFormatting, normalizeSearchText, queryError, attachQueryValidation, attachClearInput, terms, matches };
 })();

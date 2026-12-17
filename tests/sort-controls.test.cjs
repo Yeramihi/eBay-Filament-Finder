@@ -12,7 +12,7 @@ function setup(keys,pathname='/sch/i.html',saved={}){
   const context={location:{pathname},document:{createElement:element},Option:class{constructor(label,value){this.textContent=label;this.value=value;}},chrome:{storage:{onChanged:{addListener(callback){storageChange=callback;}}}},EbayRuntime:{local:{get:async()=>saved,set:async patch=>{saves.push(patch);}},report(){}}};
   vm.runInNewContext(fs.readFileSync(`${__dirname}/../js/cards.js`,'utf8'),context);
   const sync=context.EbayCards.controls(root,keys,(key,ascending)=>changes.push({key,ascending}));
-  return {created,nodes,changes,saves,sync,storageChange,sort:created.find(node=>node.tag==='select'),row:created.find(node=>node.className==='finder-sort-menu')};
+  return {created,nodes,changes,saves,sync,storageChange,sort:created.find(node=>node.tag==='select'),direction:created.find(node=>node.className==='finder-sort-direction'),row:created.find(node=>node.className==='finder-sort-menu')};
 }
 test('sort dropdown is permanently on its own row below the toolbar buttons',()=>{
   const h=setup([['label','Variant'],['total','Individual purchase']]);
@@ -20,16 +20,17 @@ test('sort dropdown is permanently on its own row below the toolbar buttons',()=
   const buttons=h.nodes.get('.finder-toolbar').beforeNode;
   assert.equal(buttons.afterNode,h.row);
   assert.ok(!h.created.some(node=>node.tag==='summary'&&node.textContent==='Sort by'));
-  h.sync('total',false);assert.equal(h.sort.value,'total:false');assert.equal(h.row.hidden,false);
+  h.sync('total',false);assert.equal(h.sort.value,'total');assert.equal(h.direction.children[1]['aria-pressed'],'true');assert.equal(h.row.hidden,false);
+  h.sync('label',true);assert.equal(h.direction.children[0]['aria-label'],'Ascending: A to Z');
 });
 test('text and price choices use readable directions and retain sort behavior',()=>{
-  const h=setup([['title','Listing'],['label','Variant'],['total','Individual purchase'],['average','Mixed bulk average']]);
+  const h=setup([['title','Listing'],['label','Variant'],['total','Individual purchase'],['spool','Bulk: item price'],['spoolOrder','Bulk: minimum spend required'],['average','Mixed bulk average']]);
   assert.deepEqual(h.sort.children.map(option=>option.textContent),[
-    'Listing — A–Z','Listing — Z–A','Variant — A–Z','Variant — Z–A',
-    'Individual purchase — Low–High','Individual purchase — High–Low','Mixed bulk average — Low–High','Mixed bulk average — High–Low'
+    'Listing','Variant','Individual purchase','Bulk: item price','Bulk: minimum spend required','Mixed bulk average'
   ]);
-  h.sort.value='average:false';h.sort.handlers.change();
-  assert.deepEqual(h.changes,[{key:'average',ascending:false}]);
+  h.sort.value='average';h.sort.handlers.change();h.direction.children[1].handlers.click();
+  assert.deepEqual(h.changes,[{key:'average',ascending:true},{key:'average',ascending:false}]);
+  assert.equal(h.direction.children[1]['aria-pressed'],'true');
 });
 
 test('listing and search views restore independently and ignore the other page preference',async()=>{

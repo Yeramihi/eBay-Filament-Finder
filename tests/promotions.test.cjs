@@ -58,6 +58,25 @@ test('invalid basket quantities, ambiguous caps and unrelated banners are ignore
   assert.equal(api.getBannerOffer(banner('UP TO 5% OFF WITH MULTI-BUY')),null);
   assert.equal(api.getBannerOffer(banner('BUY 4, GET 1 FREE WITH CODE (Max £100 off)')),null);
 });
+
+test('minimum order estimate and order sort distinguish spend from per-item offer price',()=>{
+  const buyFour=row(10,{title:'Filament Buy 4 Pay 3'});
+  const buyTen=row(11.67,{title:'Filament Buy 6 Get 4 Free'});
+  const four=api.spoolEstimate(buyFour),ten=api.spoolEstimate(buyTen);
+  assert.equal(four.orderQuantity,4);assert.equal(four.orderTotal,30);assert.equal(four.amount,7.5);
+  assert.equal(ten.orderQuantity,10);assert.equal(ten.orderTotal,70.02);assert.equal(ten.amount,7);
+  assert.ok(api.compareSpool(buyTen,buyFour,true)<0,'the ten-spool offer has the lower per-spool price');
+  assert.ok(api.compareSpoolOrder(buyFour,buyTen,true)<0,'the four-item offer has the lower minimum spend');
+  assert.match(api.spoolTooltip(buyFour,four),/Estimated minimum order spend: £30\.00 for 4 items/);
+});
+
+test('minimum order totals include the applicable coupon and known postage once',()=>{
+  const coupon={percent:20};
+  const rowWithOffer=row(10,{title:'Filament Buy 4 Pay 3',postage:2,total:12,coupon});
+  const estimate=api.spoolEstimate(rowWithOffer);
+  assert.equal(estimate.orderTotal,26);
+  assert.equal(estimate.orderQuantity,4);
+});
 test('legacy percentage and fixed vouchers still work with missing or explicit codes',()=>{
   const html=text=>`<main id=mainContent><div class=x-coupon data-testid=x-coupon>${text}</div></main>`;
   assert.equal(api.getCoupon(html('10% off with code TEN')).percent,10);

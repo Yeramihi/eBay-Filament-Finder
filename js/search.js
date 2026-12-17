@@ -59,7 +59,7 @@
   EbayDock.setCompact(true);
   EbayDock.setAutoCollapsed(!EbaySearchHasFilament());
   EbayDock.mount(host);
-  const syncSort = EbayCards.controls(root,[['title','Listing'],['label','Variant'],['total','Individual purchase'],['spool','Bulk purchase*'],['average','Mixed bulk average']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();}, updateCompactWidth);
+  const syncSort = EbayCards.controls(root,[['title','Listing'],['label','Variant'],['total','Individual purchase'],['spool','Bulk: item price'],['spoolOrder','Bulk: minimum spend required'],['average','Mixed bulk average']],(key,direction)=>{sortTouched=true;sortKey=key;ascending=direction;EbayDock.saveSort(key,direction);render();}, updateCompactWidth);
   const previousPage = root.querySelector('.finder-previous-page');
   const nextPage = root.querySelector('.finder-next-page');
   const pageNumber = root.querySelector('.finder-page-number');
@@ -261,6 +261,7 @@
           collator.compare(a.title || '',b.title || '');
       }
       if (sortKey === 'spool') return EbayVariants.compareSpool(a,b,ascending);
+      if (sortKey === 'spoolOrder') return EbayVariants.compareSpoolOrder(a,b,ascending);
       if (['amount','postage','total'].includes(sortKey)) return EbayVariants.comparePrice(a,b,sortKey,ascending);
       const order = collator.compare(a[sortKey],b[sortKey]);
       return (ascending ? order : -order) || collator.compare(a.title || '',b.title || '') || collator.compare(a.label || '',b.label || '');
@@ -889,7 +890,7 @@
     });
   }
   function applySavedSort(saved) {
-    if (!saved || !['title','label','amount','postage','total','spool','average'].includes(saved.key) || typeof saved.ascending !== 'boolean') return;
+    if (!saved || !['title','label','amount','postage','total','spool','spoolOrder','average'].includes(saved.key) || typeof saved.ascending !== 'boolean') return;
     sortKey = ['amount','postage'].includes(saved.key) ? 'total' : saved.key; ascending = saved.ascending; render();
   }
   EbayDock.onSortChange(saved => {

@@ -88,7 +88,11 @@ test('tile summary follows sorting, including unchanged averages and identity-on
   const format=r=>'£'+r.amount.toFixed(2),card=api.entry(row,format,{search:true});root.append(card);
   const value=card.querySelector('.finder-tile-value');assert.equal(value.textContent,'Individual purchase: £10.00');
   const average=variants.matchingAverage([row]);api.updateAverage(card,average,format,'average');assert.match(value.textContent,/Mixed bulk average:/);
-  api.updateAverage(card,average,format,'spool');assert.match(value.textContent,/Bulk purchase\*: £7.50/);
+  assert.equal(card.querySelector('.finder-tile-secondary').textContent,'Minimum order: 4 items · £30.00 total');
+  api.updateAverage(card,average,format,'spool');assert.match(value.textContent,/Bulk: item price: £7.50/);
+  api.updateSort(card,'spool');assert.equal(card.querySelector('.finder-tile-secondary').textContent,'Minimum order: 4 items · £30.00 total');
+  api.updateSort(card,'spoolOrder');assert.match(value.textContent,/Bulk: minimum spend required: £30.00/);
+  assert.equal(card.querySelector('.finder-tile-secondary').textContent,'Minimum order: 4 spools · £7.50 per spool');
   api.updateSort(card,'title');assert.equal(value.hidden,true);assert.equal(value.textContent,'');
   api.updateAverage(card,null,format,'average');assert.equal(value.textContent,'Mixed bulk average: Unknown');assert.equal(value.hidden,false);
 });
@@ -98,7 +102,7 @@ test('tile details are click-only, preserve all original fields, and restore foc
   const card=api.entry(row,r=>'£'+r.amount.toFixed(2),{search:true});root.append(card);
   const info=card.querySelector('.tile-info');info.fire('pointerenter');assert.equal(root.querySelector('.finder-photo-details'),null);
   info.fire('click');const panel=root.querySelector('.finder-photo-details');
-  for(const text of ['Listing: Filament','Variant: Yellow PLA','Individual purchase: £8.00','Bulk purchase*','Coupon','Cached','Stock: In stock'])assert.ok(panel.textContent.includes(text),text);
+  for(const text of ['Listing: Filament','Variant: Yellow PLA','Individual purchase: £8.00','Bulk: item price','Bulk: minimum spend required','Coupon','Cached','Stock: In stock'])assert.ok(panel.textContent.includes(text),text);
   assert.equal(panel.querySelector('.tile-info'),null);assert.equal(panel.querySelector('.finder-tile-summary'),null);
   panel.querySelector('.photo-details-close').fire('click');assert.equal(root.querySelector('.finder-photo-details'),null);assert.equal(info.attrs['aria-expanded'],'false');
 });

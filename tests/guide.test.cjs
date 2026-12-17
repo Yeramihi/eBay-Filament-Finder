@@ -20,11 +20,12 @@ test('toolbar context menu and sidebar message both open the bundled guide',asyn
   message({type:'open-finder-guide'},{id:'other-extension'},()=>{});
   assert.equal(tabs.length,2);
 });
-test('guide contains all sixteen photographed sort options and their assets',()=>{
+test('guide retains its sort screenshots and documents the current separate type and direction controls',()=>{
   const html=fs.readFileSync(`${__dirname}/../html/guide.html`,'utf8');
   const screenshots=[...html.matchAll(/<img src="\.\.\/images\/guide\/((?:search|listing)-(?:title|label|total|spool|average)-(?:asc|desc)\.jpg)"/g)].map(m=>m[1]);
   assert.equal(screenshots.length,16);assert.equal(new Set(screenshots).size,16);
   for(const filename of screenshots)assert.ok(fs.statSync(`${__dirname}/../images/guide/${filename}`).size>1000);
+  assert.match(html,/Bulk: item price/);assert.match(html,/Bulk: minimum spend required/);assert.match(html,/separate <strong>↑<\/strong> or <strong>↓<\/strong>/);
 });
 
 test('release pages link only to bundled images and valid local anchors',()=>{
