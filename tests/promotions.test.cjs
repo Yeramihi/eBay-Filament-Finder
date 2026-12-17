@@ -77,6 +77,55 @@ test('minimum order totals include the applicable coupon and known postage once'
   assert.equal(estimate.orderTotal,26);
   assert.equal(estimate.orderQuantity,4);
 });
+
+test('regular bulk offers are capped to the selected variant stock',()=>{
+  const fourInStock=row(10,{title:'Filament Buy 3 Get 5 Free',availableQuantity:4});
+  const estimate=api.spoolEstimate(fourInStock);
+  assert.equal(estimate.offer,null);assert.equal(estimate.amount,10);assert.equal(estimate.orderQuantity,1);
+  assert.equal(estimate.stockCapped,true);
+  assert.match(api.spoolTooltip(fourInStock,estimate),/4 available for this variant/);
+});
+
+test('stock-limited percentage tiers use the best quantity the variant can satisfy',()=>{
+  const message='10% off 2 · 15% off 3 · 20% off 4 or more items';
+  const rowWithStock=api.withBannerOffers([row(10,{availableQuantity:3})],banner(message))[0];
+  const estimate=api.spoolEstimate(rowWithStock);
+  assert.equal(estimate.offer.spools,3);assert.equal(estimate.offer.percent,15);assert.equal(estimate.amount,8.5);
+  assert.equal(estimate.stockCapped,true);
+  assert.match(api.spoolTooltip(rowWithStock,estimate),/offers requiring more items were not applied/);
+});
+
+test('unknown stock does not discard a valid bulk offer',()=>{
+  const item=row(10,{title:'Filament Buy 4 Pay 3'});
+  const estimate=api.spoolEstimate(item);
+  assert.equal(estimate.offer.spools,4);assert.equal(estimate.amount,7.5);assert.equal(estimate.stockCapped,false);
+  assert.equal(estimate.stockUnknown,true);
+  assert.match(api.spoolTooltip(item,estimate),/offer quantity could not be verified/);
+});
+
+test('eBay volume pricing falls back to the best tier within available stock',()=>{
+  const script=JSON.stringify({VOLUME_PRICING:{_type:'VolumePricingViewModel',mskuVariationMap:{'1':{entries:[
+    {paramValue:{quantitySelected:2,binModel:{price:{value:{value:9,currency:'GBP'}}}}},
+    {paramValue:{quantitySelected:4,binModel:{price:{value:{value:7,currency:'GBP'}}}}}
+  ]}}}});
+  const rowWithTiers=api.withVolumePricing([row(10,{id:'1',availableQuantity:3})],[script])[0];
+  const estimate=api.spoolEstimate(rowWithTiers);
+  assert.equal(estimate.offer.spools,2);assert.equal(estimate.amount,9);assert.equal(estimate.orderTotal,18);
+  assert.equal(estimate.stockCapped,true);
+});
+
+test('variant model stock counts and listing availability text are attached only to the matching variant',()=>{
+  const script=JSON.stringify({variationsMap:{'1':{quantity:{available:2,sold:3,outOfStock:false}},'2':{quantity:{outOfStock:true}}},
+    variationCombinations:{a:'1',b:'2'},menuItemMap:{a:{valueName:'Blue'},b:{valueName:'Red'}}});
+  const rows=api.getRows([script]);
+  assert.equal(rows[0].availableQuantity,2);assert.equal(rows[1].availableQuantity,0);
+  const page={querySelector:selector=>selector.includes('availability')?{textContent:'Only 1 left'}:null,
+    querySelectorAll:selector=>selector.includes('.x-sku')?[{value:'Blue'}]:[]};
+  const refreshed=api.withCurrentAvailability([{id:'blue',values:['Blue']},{id:'red',values:['Red']}],page);
+  assert.equal(refreshed[0].availableQuantity,1);assert.equal(refreshed[1].availableQuantity,undefined);
+  assert.equal(api.currentAvailability({querySelector:()=>({textContent:'More than 10 available'})}).availableQuantity,11);
+  assert.equal(api.currentAvailability({querySelector:()=>({textContent:'Limited quantity available'})}),null);
+});
 test('legacy percentage and fixed vouchers still work with missing or explicit codes',()=>{
   const html=text=>`<main id=mainContent><div class=x-coupon data-testid=x-coupon>${text}</div></main>`;
   assert.equal(api.getCoupon(html('10% off with code TEN')).percent,10);

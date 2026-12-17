@@ -61,6 +61,48 @@ globalThis.EbayVariants = (() => {
     return candidates.size === 1 ? [...candidates.values()][0] : null;
   }
 
+  function integerQuantity(value) {
+    if(typeof value==='number'&&Number.isSafeInteger(value)&&value>=0) return value;
+    if(typeof value==='string'&&/^\s*\d+\s*$/.test(value)) {
+      const parsed=Number(value.trim());if(Number.isSafeInteger(parsed)&&parsed>=0)return parsed;
+    }
+    return undefined;
+  }
+  function variationAvailableQuantity(variation) {
+    const quantity=variation?.quantity;
+    if(quantity?.outOfStock===true) return {availableQuantity:0};
+    for(const value of [quantity?.available,quantity?.availableQuantity,quantity?.quantityAvailable,
+      variation?.availableQuantity,variation?.quantityAvailable]) {
+      const availableQuantity=integerQuantity(value);
+      if(availableQuantity!==undefined) return {availableQuantity};
+    }
+    return {};
+  }
+  function currentAvailability(source) {
+    if(!source?.querySelector) return null;
+    const availability=source.querySelector('#mainContent .x-quantity__availability, #mainContent .d-quantity__availability, #mainContent [data-testid="x-quantity-availability"], #mainContent .qtyTxt, .x-quantity__availability, .d-quantity__availability');
+    const text=String(availability?.textContent||'').replace(/\s+/g,' ').trim();
+    let match=/\bmore than\s+(\d+)\s+(?:items?\s+)?(?:available|left|in stock)\b/i.exec(text);
+    if(match) return {availableQuantity:Number(match[1])+1,availableQuantityIsLowerBound:true};
+    match=/\b(?:only\s+)?(\d+)\s+(?:items?\s+)?(?:available|left|in stock)\b/i.exec(text);
+    if(match) return {availableQuantity:Number(match[1])};
+    return null;
+  }
+  function withCurrentAvailability(rows,source) {
+    const stock=currentAvailability(source);
+    if(!stock||!rows?.length) return rows;
+    let selected;
+    if(rows.length===1&&(rows[0].singleItem||!rows[0].values?.length)) selected=rows[0];
+    else {
+      const controls=Array.from(source.querySelectorAll?.('.x-sku button[aria-haspopup="listbox"]')||[]);
+      const values=controls.map(button=>String(button.value||button.textContent||'').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase());
+      if(values.length) selected=rows.find(row=>row.values?.length===values.length&&row.values.every((value,index)=>
+        String(value).replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase()===values[index]));
+    }
+    if(!selected||Number.isSafeInteger(selected.availableQuantity)) return rows;
+    return rows.map(row=>row===selected?{...row,...stock}:row);
+  }
+
   function getRows(scripts) {
     for (const text of scripts) {
       if (!text.includes('"variationsMap"')) continue;
@@ -102,11 +144,13 @@ globalThis.EbayVariants = (() => {
           }
         }
 
+        const stock=variationAvailableQuantity(variations[id]);
         rows.push({
           id,
           image,
           inStock: variations[id]?.quantity?.outOfStock === false,
           outOfStock: variations[id]?.quantity?.outOfStock === true,
+          ...stock,
           values: labels.map(label => String(label).replace(/[\u200B-\u200D\uFEFF]/g, "").trim()),
           label: labels
             .map(label => String(label).replace(/[\u200B-\u200D\uFEFF]/g, "").trim())
@@ -171,8 +215,10 @@ globalThis.EbayVariants = (() => {
           !/^[A-Z]{3}$/.test(offer.priceCurrency || '') ||
           !['InStock', 'LimitedAvailability', 'OutOfStock', 'SoldOut', 'Discontinued'].includes(stock)) continue;
       const inStock = ['InStock', 'LimitedAvailability'].includes(stock);
+      const availableQuantity=offer.availability?.toLowerCase?.().includes('outofstock')?0:
+        integerQuantity(offer.inventoryLevel?.value??offer.inventoryLevel);
       return [{ id: null, singleItem: true, label: product.name.trim(), image: typeof product.image === "string" ? product.image : Array.isArray(product.image) ? product.image[0]?.url || product.image[0] : product.image?.url, values: [],
-        amount, currency: offer.priceCurrency, inStock, outOfStock: !inStock }];
+        amount, currency: offer.priceCurrency, inStock, outOfStock: !inStock,...(availableQuantity!==undefined?{availableQuantity}:{}) }];
     }
     return [];
   }
@@ -421,14 +467,18 @@ globalThis.EbayVariants = (() => {
         typeof tier.amount === 'number' && Number.isFinite(tier.amount) && tier.amount >= 0 &&
         tier.currency === row.currency && tier.amount < row.amount);
       tiers.sort((a,b) => a.amount - b.amount || a.quantity - b.quantity);
-      return tiers.length ? {...row,volumePricing:tiers[0]} : row;
+      return tiers.length ? {...row,volumePricing:tiers[0],volumePricingTiers:tiers} : row;
     });
   }
   const spoolEstimates = new WeakMap();
   function spoolEstimate(row) {
     const cached = spoolEstimates.get(row);
-    if (cached && cached.title === row.title && cached.base === row.amount && cached.postage === row.postage && cached.total === row.total && cached.currency===row.currency && cached.approximate===row.approximate && cached.totalApproximate===row.totalApproximate && cached.postageApproximate===row.postageApproximate && cached.coupon === row.coupon && cached.volumePricing === row.volumePricing && cached.bannerOffer === row.bannerOffer) return cached.estimate;
+    if (cached && cached.title === row.title && cached.base === row.amount && cached.postage === row.postage && cached.total === row.total && cached.currency===row.currency && cached.approximate===row.approximate && cached.totalApproximate===row.totalApproximate && cached.postageApproximate===row.postageApproximate && cached.availableQuantity===row.availableQuantity && cached.availableQuantityIsLowerBound===row.availableQuantityIsLowerBound && cached.outOfStock===row.outOfStock && cached.coupon === row.coupon && cached.volumePricing === row.volumePricing && cached.volumePricingTiers===row.volumePricingTiers && cached.bannerOffer === row.bannerOffer) return cached.estimate;
     const title = String(row.title || '').normalize('NFKC');
+    const availableQuantity=row.outOfStock===true?0:integerQuantity(row.availableQuantity);
+    const stockKnown=availableQuantity!==undefined;
+    const quantityAllowed=quantity=>!stockKnown||quantity<=availableQuantity;
+    let stockCapped=false;
     const offers = [];
     const separator = /\bbuy\s+(\d+)\s*[,;:\-–—]?\s*(?:pay\s+(\d+)\b|get\s+(\d+)\s+free\b|save\s+(\d+(?:\.\d+)?)\s*%)/gi;
     for (const match of title.matchAll(separator)) {
@@ -452,17 +502,21 @@ globalThis.EbayVariants = (() => {
       }
     }
     let offer = offers.length === 1 ? offers[0] : null;
+    if(offer&&!quantityAllowed(offer.spools)){offer=null;stockCapped=true;}
     const banner=row.bannerOffer;
     if(banner&&Number.isSafeInteger(banner.spools)&&banner.spools>1&&banner.free>0&&(!banner.currency||banner.currency===row.currency)) {
-      offer={...banner,description:`Buy ${banner.pay} Get ${banner.free} Free`,
+      if(quantityAllowed(banner.spools)) offer={...banner,description:`Buy ${banner.pay} Get ${banner.free} Free`,
         formula:`(item price × ${banner.spools} − free-item saving${banner.maxSaving!==undefined ? ` capped at ${formatCurrency(banner.maxSaving,banner.currency)}` : ''} + postage) ÷ ${banner.spools}`};
+      else stockCapped=true;
     }
     if(banner?.tiers?.length) {
-      const candidates=banner.tiers.filter(tier=>Number.isSafeInteger(tier.quantity)&&tier.quantity>1&&tier.percent>0&&tier.percent<100)
+      const validTiers=banner.tiers.filter(tier=>Number.isSafeInteger(tier.quantity)&&tier.quantity>1&&tier.percent>0&&tier.percent<100);
+      const candidates=validTiers.filter(tier=>quantityAllowed(tier.quantity))
         .map(tier=>({source:'banner',factor:1-tier.percent/100,spools:tier.quantity,percent:tier.percent,
           ...(banner.termsUrl?{termsUrl:banner.termsUrl}:{}),
           description:`Buy ${tier.quantity} Save ${tier.percent}%`,
           formula:`(item price × ${tier.quantity} × (1 − ${tier.percent}%) + postage) ÷ ${tier.quantity}`}));
+      if(candidates.length<validTiers.length) stockCapped=true;
       const unitCost=candidate=>{
         const subtotal=offerSubtotal(row,candidate);
         return (subtotal-couponSaving(applicableCoupon(row),subtotal)+(Number.isFinite(row.postage)?row.postage:0))/candidate.spools;
@@ -470,7 +524,11 @@ globalThis.EbayVariants = (() => {
       const best=candidates.sort((a,b)=>unitCost(a)-unitCost(b)||a.spools-b.spools)[0];
       if(best && (!offer || unitCost(best)<=unitCost(offer))) offer=best;
     }
-    const volume = row.volumePricing;
+    const allVolumeTiers=Array.isArray(row.volumePricingTiers)?row.volumePricingTiers:row.volumePricing?[row.volumePricing]:[];
+    const validVolumeTiers=allVolumeTiers.filter(volume=>volume.currency===row.currency&&Number.isSafeInteger(volume.quantity)&&volume.quantity>1&&Number.isFinite(volume.amount)&&volume.amount>=0&&volume.amount<row.amount);
+    const eligibleVolumeTiers=validVolumeTiers.filter(volume=>quantityAllowed(volume.quantity));
+    if(eligibleVolumeTiers.length<validVolumeTiers.length) stockCapped=true;
+    const volume=eligibleVolumeTiers.sort((a,b)=>a.amount-b.amount||b.quantity-a.quantity)[0];
     if (volume && volume.currency === row.currency && Number.isSafeInteger(volume.quantity) && volume.quantity > 1 &&
         Number.isFinite(volume.amount) && volume.amount >= 0 && volume.amount < row.amount &&
         (!offer || volume.amount <= offerSubtotal(row,offer)/offer.spools)) {
@@ -496,18 +554,24 @@ globalThis.EbayVariants = (() => {
       : hasTotal?row.total:row.amount;
     const orderTotal=typeof orderBase==='number'&&Number.isFinite(orderBase)?Math.round(orderBase*100)/100:undefined;
     const estimate = {amount, recognised, offer, coupon,shippingUnknown:recognised ? !hasPostage : !hasTotal,
-      orderQuantity,orderTotal,orderTotalApproximate:row.totalApproximate||row.approximate||row.postageApproximate};
-    spoolEstimates.set(row,{title:row.title,base:row.amount,postage:row.postage,total:row.total,currency:row.currency,approximate:row.approximate,totalApproximate:row.totalApproximate,postageApproximate:row.postageApproximate,coupon:row.coupon,volumePricing:row.volumePricing,bannerOffer:row.bannerOffer,estimate});
+      orderQuantity,orderTotal,orderTotalApproximate:row.totalApproximate||row.approximate||row.postageApproximate,
+      stockCapped,stockUnknown:!!offer&&!stockKnown&&row.outOfStock!==true,
+      availableQuantity,availableQuantityIsLowerBound:!!row.availableQuantityIsLowerBound};
+    spoolEstimates.set(row,{title:row.title,base:row.amount,postage:row.postage,total:row.total,currency:row.currency,approximate:row.approximate,totalApproximate:row.totalApproximate,postageApproximate:row.postageApproximate,availableQuantity:row.availableQuantity,availableQuantityIsLowerBound:row.availableQuantityIsLowerBound,outOfStock:row.outOfStock,coupon:row.coupon,volumePricing:row.volumePricing,volumePricingTiers:row.volumePricingTiers,bannerOffer:row.bannerOffer,estimate});
     return estimate;
   }
   function spoolTooltip(row, estimate) {
     const calculation = estimate.offer
       ? `${estimate.offer.description}: ${estimate.offer.formula}. Requires purchase of ${estimate.offer.spools} ${estimate.offer.identical ? 'identical items (same variant; variants cannot be mixed)' : 'items from this listing'}. Assumes all items have this price.`
-      : 'No unambiguous supported offer recognised; showing the regular total, including recognised postage.';
+      : 'No eligible quantity offer recognised; showing the regular total, including recognised postage.';
     const offerNote=estimate.offer?.source==='banner' ? `\nOffer shown in eBay’s listing banner.${estimate.offer.code ? ` Enter code ${estimate.offer.code} at checkout.` : ''}${estimate.offer.maxSaving!==undefined ? ` Maximum saving: ${formatCurrency(estimate.offer.maxSaving,estimate.offer.currency)} per order.` : ''} Assumes equally priced eligible items; check the offer terms for mixing variants, quantity requirements and eligibility.${estimate.offer.termsUrl ? ` Terms: ${estimate.offer.termsUrl}` : ''}${row.coupon&&estimate.offer.code ? ' A separate coupon is not stacked with this code-required offer.' : ''}` : '';
     const couponNote = estimate.coupon ? `\nIncludes ${estimate.coupon.source==='subtitle' ? 'seller-advertised' : 'eBay'} coupon: ${couponLabel(estimate.coupon)} off the item subtotal after multi-buy discounts, before postage.${Number.isFinite(estimate.coupon.maxSaving) ? ` Maximum coupon saving: ${formatCurrency(estimate.coupon.maxSaving,estimate.coupon.capCurrency)} once per order, not per item.` : ''}${Number.isFinite(estimate.coupon.amount) ? ' The fixed voucher is deducted once from the order total, not from every item.' : ''}${estimate.coupon.code ? ` Code: ${estimate.coupon.code}.` : ''} Check the coupon details on the listing page for maximum savings, minimum spend, expiry, eligibility and whether offers combine. Enter the code at checkout and verify manually.` : '';
     const orderText=Number.isFinite(estimate.orderTotal)?formatCurrency(estimate.orderTotal,row.currency):'unknown';
-    return `Experimental estimate — check the offer, required quantity, eligibility, spool size and delivery manually before buying.\n${estimate.coupon && !estimate.offer ? 'One item at the regular price before coupon.' : calculation}\nEstimated minimum order spend: ${orderText} for ${estimate.orderQuantity} ${estimate.offer?.identical?'identical items':'items'}.${estimate.shippingUnknown?' Postage is unknown and excluded.':''}${offerNote}${couponNote}\nRecognised postage is added once after discounts, then divided across the offer quantity. Delivery charges for a multi-item order may differ.`;
+    const stockNote=estimate.stockCapped?estimate.availableQuantityIsLowerBound
+      ? `\nStock check: eBay indicates more than ${estimate.availableQuantity-1} available for this variant. Higher tiers than the confirmed minimum were not applied.`
+      : `\nStock check: ${estimate.availableQuantity} available for this variant; offers requiring more items were not applied.`:'';
+    const stockUnknownNote=estimate.stockUnknown?'\nStock check: eBay did not expose an exact available quantity for this variant, so the offer quantity could not be verified.':'';
+    return `Experimental estimate — check the offer, required quantity, eligibility, spool size and delivery manually before buying.\n${estimate.coupon && !estimate.offer ? 'One item at the regular price before coupon.' : calculation}\nEstimated minimum order spend: ${orderText} for ${estimate.orderQuantity} ${estimate.offer?.identical?'identical items':'items'}.${estimate.shippingUnknown?' Postage is unknown and excluded.':''}${stockNote}${stockUnknownNote}${offerNote}${couponNote}\nRecognised postage is added once after discounts, then divided across the offer quantity. Delivery charges for a multi-item order may differ.`;
   }
 
   function trimPriceNote(note) {
@@ -528,7 +592,7 @@ globalThis.EbayVariants = (() => {
     const estimate = spoolEstimate(row);
     if (!estimate.recognised) return displayTotal(row,format);
     return format({...row,amount:estimate.amount,approximate:row.totalApproximate || row.approximate}) +
-      (estimate.shippingUnknown && typeof estimate.amount === 'number' ? ' ⚠' : '');
+      ((estimate.shippingUnknown||estimate.stockUnknown&&estimate.offer?.identical) && typeof estimate.amount === 'number' ? ' ⚠' : '');
   }
   const spoolSortRows = new WeakMap();
   function compareSpool(a,b,ascending) {
@@ -973,5 +1037,5 @@ globalThis.EbayVariants = (() => {
     const title=/<h[12]\b[^>]*data-testid\s*=\s*(?:"dp-error-banner-container-title-[^"]*"|'dp-error-banner-container-title-[^']*'|dp-error-banner-container-title-[^\s>]+)[^>]*>([\s\S]*?)<\/h[12]\s*>/i.exec(markup);
     return !!title && /^we looked everywhere!?$/i.test(title[1].replace(/<[^>]*>/g,' ').trim()) && /looks like this page is missing\./i.test(markup.slice(title.index,title.index+1500).replace(/<[^>]*>/g,' '));
   }
-  return { getBannerOffer,withBannerOffers,isMissingListing, couponLabel, matchingAverage, trimPriceNote, withVolumePricing, spoolLabel, totalEstimate, getCoupon, compareSpool, compareSpoolOrder, formatCurrency, spoolEstimate, spoolTooltip, displaySpool, displayTotal, priceTooltip, getPostage, withPostage, comparePrice, getRows, getSingleItemRows, isAuctionListing, hasFilamentText, listingFilamentInfo, ambiguousFilamentTypes, formatQueryInput, attachQueryFormatting, normalizeSearchText, queryError, attachQueryValidation, attachClearInput, terms, matches };
+  return { getBannerOffer,withBannerOffers,isMissingListing, couponLabel, matchingAverage, trimPriceNote, withVolumePricing, spoolLabel, totalEstimate, getCoupon, compareSpool, compareSpoolOrder, formatCurrency, spoolEstimate, spoolTooltip, displaySpool, displayTotal, priceTooltip, getPostage, withPostage, comparePrice, getRows, getSingleItemRows, withCurrentAvailability, currentAvailability, isAuctionListing, hasFilamentText, listingFilamentInfo, ambiguousFilamentTypes, formatQueryInput, attachQueryFormatting, normalizeSearchText, queryError, attachQueryValidation, attachClearInput, terms, matches };
 })();
