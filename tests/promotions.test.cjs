@@ -156,6 +156,14 @@ test('listing selection prefers the live option controls and falls back to the U
   assert.equal(api.selectedVariant(rows,{querySelectorAll:()=>[{value:'Select'},{value:''}]},'https://www.ebay.co.uk/itm/1?var=123'),rows[0]);
   assert.equal(api.selectedVariant(rows,{querySelectorAll:()=>[{value:'Select'}]},'https://www.ebay.co.uk/itm/1'),null);
 });
+test('listing selection follows live eBay control values after an in-place variant change',()=>{
+  const rows=[{id:'123',values:['PETG','PETG Lemon Yellow']},{id:'456',values:['PLA Classic','PLA Classic Sunny Orange']}];
+  const controls=[{value:'PETG'},{value:'PETG Lemon Yellow'}];
+  const page={querySelectorAll:()=>controls};
+  assert.equal(api.selectedVariant(rows,page,'https://www.ebay.co.uk/itm/1?var=123'),rows[0]);
+  controls[0].value='PLA Classic';controls[1].value='PLA Classic Sunny Orange';
+  assert.equal(api.selectedVariant(rows,page,'https://www.ebay.co.uk/itm/1?var=456'),rows[1]);
+});
 test('legacy percentage and fixed vouchers still work with missing or explicit codes',()=>{
   const html=text=>`<main id=mainContent><div class=x-coupon data-testid=x-coupon>${text}</div></main>`;
   assert.equal(api.getCoupon(html('10% off with code TEN')).percent,10);

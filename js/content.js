@@ -229,7 +229,9 @@
       await new Promise(resolve => setTimeout(resolve,0));
       if (generation !== renderGeneration) return;
       const visible = rows.filter(row => EbayVariants.matches(row.label, filters));
-      const selectedRow=EbayVariants.selectedVariant?.(rows,document,listingUrl)||null;
+      // eBay can change the selected variation in place and update the URL
+      // without reloading this document, so never use the captured initial URL.
+      const selectedRow=EbayVariants.selectedVariant?.(rows,document,location.href)||null;
 
       const average = EbayVariants.matchingAverage(visible);
       visible.sort((a, b) => {
@@ -450,6 +452,7 @@
   }
   document.addEventListener('click',onVariantInteraction,true);
   document.addEventListener('change',onVariantInteraction,true);
+  window.addEventListener('popstate',()=>{initialHighlightPending=false;refresh(true);});
   window.addEventListener('load',()=>{if(initialHighlightPending)refresh(true);},{once:true});
   EbayDock.onToggle?.(collapsed=>{
     if(collapsed || cacheSuppressed) return;
@@ -459,9 +462,22 @@
   refresh();
   const observer=new MutationObserver(records=>{
     if(records.every(record=>record.target.closest?.('#ebay-finder-dock')))return;
+    // eBay updates the selected variation in place; the generic page observer
+    // used to refresh row data without forcing the highlight to be recomputed.
+    const isVariantNode=node=>node?.closest?.('.x-sku')||
+      node?.matches?.('.x-sku, [role="option"][data-sku-value-name]')||
+      node?.querySelector?.('[role="option"][data-sku-value-name]');
+    const selectionChanged=records.some(record=>
+      isVariantNode(record.target)||[...Array.from(record.addedNodes||[]),...Array.from(record.removedNodes||[])].some(isVariantNode));
+    if(selectionChanged) {
+      initialHighlightPending=false;
+      clearTimeout(variantRefreshTimer);
+      variantRefreshTimer=setTimeout(()=>refresh(true),0);
+      return;
+    }
     clearTimeout(scheduled);scheduled=setTimeout(refresh,500);
   });
-  observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+  observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['value','aria-selected']});
   // Hydration may change script text without an observable child-list update.
   // Re-read briefly after load; unchanged data is never written repeatedly.
   let hydrationReads=0;
