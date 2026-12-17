@@ -11,6 +11,7 @@ globalThis.EbayCards = (() => {
     .finder-results{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
     .finder-button:hover:not(:disabled){background:#f1f6fc}
     .finder-button:disabled{opacity:.55;cursor:default}
+    .finder-entry.selected-variant{outline:2px solid #2563eb;outline-offset:-2px;background:#eff6ff}
     .finder-sort-menu{flex:none;padding:0;background:#eef2f7;border-bottom:1px solid #d7e1ed}
     .finder-sort{display:flex;align-items:center;gap:8px;padding:6px 9px;font:600 12px system-ui}
     .finder-sort select{font:12px system-ui;min-height:32px;max-width:100%;padding:5px 7px;border:1px solid #aab7c7;border-radius:5px;background:white;color:#18212f;flex:1;min-width:0}

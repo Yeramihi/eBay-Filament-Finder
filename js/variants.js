@@ -102,6 +102,21 @@ globalThis.EbayVariants = (() => {
     if(!selected||Number.isSafeInteger(selected.availableQuantity)) return rows;
     return rows.map(row=>row===selected?{...row,...stock}:row);
   }
+  function selectedVariant(rows,source,url) {
+    if(!rows?.length) return null;
+    const controls=Array.from(source?.querySelectorAll?.('.x-sku button[aria-haspopup="listbox"]')||[]);
+    const normalise=value=>String(value||'').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase();
+    if(controls.length) {
+      const values=controls.map(button=>normalise(button.value||button.textContent));
+      if(values.every(value=>value&&value!=='select')) {
+        const match=rows.find(row=>row.values?.length===values.length&&row.values.every((value,index)=>normalise(value)===values[index]));
+        if(match) return match;
+      }
+    }
+    let variantId;
+    try{variantId=new URL(url||globalThis.location?.href).searchParams.get('var');}catch{}
+    return variantId?rows.find(row=>String(row.id)===variantId)||null:null;
+  }
 
   function getRows(scripts) {
     for (const text of scripts) {
@@ -1045,5 +1060,5 @@ globalThis.EbayVariants = (() => {
     const title=/<h[12]\b[^>]*data-testid\s*=\s*(?:"dp-error-banner-container-title-[^"]*"|'dp-error-banner-container-title-[^']*'|dp-error-banner-container-title-[^\s>]+)[^>]*>([\s\S]*?)<\/h[12]\s*>/i.exec(markup);
     return !!title && /^we looked everywhere!?$/i.test(title[1].replace(/<[^>]*>/g,' ').trim()) && /looks like this page is missing\./i.test(markup.slice(title.index,title.index+1500).replace(/<[^>]*>/g,' '));
   }
-  return { getBannerOffer,withBannerOffers,isMissingListing, couponLabel, matchingAverage, trimPriceNote, withVolumePricing, spoolLabel, totalEstimate, getCoupon, compareSpool, compareSpoolOrder, formatCurrency, spoolEstimate, spoolTooltip, displaySpool, displayTotal, priceTooltip, getPostage, withPostage, comparePrice, getRows, getSingleItemRows, withCurrentAvailability, currentAvailability, isAuctionListing, hasFilamentText, listingFilamentInfo, ambiguousFilamentTypes, formatQueryInput, attachQueryFormatting, normalizeSearchText, queryError, attachQueryValidation, attachClearInput, terms, matches };
+  return { getBannerOffer,withBannerOffers,isMissingListing, couponLabel, matchingAverage, trimPriceNote, withVolumePricing, spoolLabel, totalEstimate, getCoupon, compareSpool, compareSpoolOrder, formatCurrency, spoolEstimate, spoolTooltip, displaySpool, displayTotal, priceTooltip, getPostage, withPostage, comparePrice, getRows, getSingleItemRows, withCurrentAvailability, currentAvailability, selectedVariant, isAuctionListing, hasFilamentText, listingFilamentInfo, ambiguousFilamentTypes, formatQueryInput, attachQueryFormatting, normalizeSearchText, queryError, attachQueryValidation, attachClearInput, terms, matches };
 })();

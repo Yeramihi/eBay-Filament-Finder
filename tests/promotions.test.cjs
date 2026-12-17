@@ -149,6 +149,13 @@ test('variant model stock counts and listing availability text are attached only
   assert.equal(api.currentAvailability({querySelector:()=>({textContent:'More than 10 available'})}).availableQuantity,11);
   assert.equal(api.currentAvailability({querySelector:()=>({textContent:'Limited quantity available'})}),null);
 });
+test('listing selection prefers the live option controls and falls back to the URL on load',()=>{
+  const rows=[{id:'123',values:['PLA','Blue']},{id:'456',values:['PETG','Red']}];
+  const page={querySelectorAll:()=>[{value:'PETG'},{value:'Red'}]};
+  assert.equal(api.selectedVariant(rows,page,'https://www.ebay.co.uk/itm/1?var=123'),rows[1]);
+  assert.equal(api.selectedVariant(rows,{querySelectorAll:()=>[{value:'Select'},{value:''}]},'https://www.ebay.co.uk/itm/1?var=123'),rows[0]);
+  assert.equal(api.selectedVariant(rows,{querySelectorAll:()=>[{value:'Select'}]},'https://www.ebay.co.uk/itm/1'),null);
+});
 test('legacy percentage and fixed vouchers still work with missing or explicit codes',()=>{
   const html=text=>`<main id=mainContent><div class=x-coupon data-testid=x-coupon>${text}</div></main>`;
   assert.equal(api.getCoupon(html('10% off with code TEN')).percent,10);

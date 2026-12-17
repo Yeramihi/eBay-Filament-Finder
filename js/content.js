@@ -208,6 +208,8 @@
     let sortTouched = false;
     let filters = [];
     let selecting = false;
+    let initialHighlightPending=true;
+    let variantRefreshTimer;
 
     function formatPrice(row) {
       if (typeof row.amount !== "number") return "Unknown";
@@ -227,6 +229,7 @@
       await new Promise(resolve => setTimeout(resolve,0));
       if (generation !== renderGeneration) return;
       const visible = rows.filter(row => EbayVariants.matches(row.label, filters));
+      const selectedRow=EbayVariants.selectedVariant?.(rows,document,listingUrl)||null;
 
       const average = EbayVariants.matchingAverage(visible);
       visible.sort((a, b) => {
@@ -246,11 +249,14 @@
         if(performance.now()-batchStarted>8){await new Promise(resolve=>setTimeout(resolve,0));if(generation!==renderGeneration)return;batchStarted=performance.now();}
         let entry=rowElements.get(row);
         if(!entry){entry=EbayCards.entry(row,formatPrice,{url:listingUrl,select:async(row,url)=>{
-          if(selecting)return;selecting=true;status.textContent=`Selecting ${row.label}…`;
+          if(selecting)return;selecting=true;initialHighlightPending=false;status.textContent=`Selecting ${row.label}…`;
           try{const selected=await selectVariant(row);status.textContent=selected?`Selected: ${row.label}`:'Could not select this combination. ';
+            if(selected)updateRows?.(readListing(),true);
             if(!selected){const fallback=document.createElement('a');fallback.href=url.href;fallback.textContent='Open variant with page reload';status.append(fallback);}
           }catch{status.textContent='Selection failed. Please select the dropdowns manually.';}finally{selecting=false;}
         }});rowElements.set(row,entry);}
+        entry.classList.toggle('selected-variant',row===selectedRow);
+        if(row===selectedRow)entry.setAttribute('aria-current','true');else entry.removeAttribute('aria-current');
         averageUpdates.push([entry,row.outOfStock ? null : average]);
         (row.outOfStock ? outOfStock : entries).push(entry);
       }
@@ -258,6 +264,13 @@
       if(generation!==renderGeneration)return;
       for (const [entry,average] of averageUpdates) EbayCards.updateAverage(entry,average,formatPrice,sortKey);
       EbayCards.showEntries(root, entries, outOfStock);
+      if(initialHighlightPending&&document.readyState==='complete') {
+        initialHighlightPending=false;
+        const selectedEntry=selectedRow&&rowElements.get(selectedRow);
+        const stockSection=selectedEntry?.closest('details.finder-out-of-stock');
+        if(stockSection)stockSection.open=true;
+        selectedEntry?.scrollIntoView?.({block:'center',inline:'nearest',behavior:'smooth'});
+      }
       status.classList.remove('error');
       status.textContent=rows.length===1&&rows[0].singleItem?'Listing information':`${visible.length} of ${rows.length} variants`;
       syncSort(sortKey,ascending);
@@ -300,9 +313,10 @@
     EbayDock.getSort().then(saved => {
       if (!sortTouched) applySavedSort(saved);
     });
-    return nextRows => {
-      if (JSON.stringify(rows) === JSON.stringify(nextRows)) return;
-      rows = nextRows;
+    return (nextRows,forceRender=false) => {
+      const changed=JSON.stringify(rows)!==JSON.stringify(nextRows);
+      if(!changed&&!forceRender)return;
+      if(changed)rows = nextRows;
       render();
     };
   }
@@ -413,7 +427,7 @@
       }
     }
   }
-  function refresh(){
+  function refresh(forceHighlight=false){
     if(listingMissing) return;
     if(EbayVariants.isMissingListing(document)) {
       clearTimeout(cacheSaveTimer);cacheCandidate=undefined;
@@ -422,11 +436,21 @@
     }
     if(!filamentRelevant && EbayVariants.listingFilamentInfo(document).relevant) {filamentRelevant=true;EbayDock.setAutoCollapsed(false);}
     const rows=readListing();
-    if(updateRows) updateRows(rows);
+    if(updateRows) updateRows(rows,forceHighlight);
     else if(rows.length) updateRows=mount(rows);
     updatePriceWarnings(rows);
     queueCacheSave(rows);
   }
+  function onVariantInteraction(event) {
+    const path=event.composedPath?.()||[event.target];
+    const selectedOption=path.some(node=>node?.matches?.('[role="option"][data-sku-value-name]'));
+    if(!event.target?.closest?.('.x-sku')&&!selectedOption)return;
+    initialHighlightPending=false;
+    clearTimeout(variantRefreshTimer);variantRefreshTimer=setTimeout(()=>refresh(true),60);
+  }
+  document.addEventListener('click',onVariantInteraction,true);
+  document.addEventListener('change',onVariantInteraction,true);
+  window.addEventListener('load',()=>{if(initialHighlightPending)refresh(true);},{once:true});
   EbayDock.onToggle?.(collapsed=>{
     if(collapsed || cacheSuppressed) return;
     manuallyOpened=true;
@@ -446,5 +470,5 @@
     if(++hydrationReads>=15) clearInterval(hydrationTimer);
   },1000);
   window.addEventListener('pagehide',()=>clearInterval(hydrationTimer),{once:true});
-  EbayRuntime.onDispose(()=>{listingMissing=true;clearInterval(hydrationTimer);clearTimeout(scheduled);clearTimeout(cacheSaveTimer);observer.disconnect();});
+  EbayRuntime.onDispose(()=>{listingMissing=true;clearInterval(hydrationTimer);clearTimeout(scheduled);clearTimeout(cacheSaveTimer);clearTimeout(variantRefreshTimer);document.removeEventListener('click',onVariantInteraction,true);document.removeEventListener('change',onVariantInteraction,true);observer.disconnect();});
 })();
