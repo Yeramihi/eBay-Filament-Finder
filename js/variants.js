@@ -438,9 +438,13 @@ globalThis.EbayVariants = (() => {
     try {const url=new URL(model.offerUrl?.action?.URL);if(/^https:\/\/(?:www\.)?ebay\.(?:co\.uk|com)$/.test(url.origin)) termsUrl=url.href;}catch{}
     return {pay,free,spools,factor:pay/spools,...(code?{code}:{}),...(cap?{maxSaving,currency:promotionCurrency(cap[1])}:{}),...(termsUrl?{termsUrl}:{}),source:'banner'};
   }
-  function withBannerOffers(rows,scripts) {
+  function sellerWideBundleOffer(source) {
+    const text=typeof source==='string'?promotionText(source):promotionText(source?.body?.textContent||source?.documentElement?.textContent||'');
+    return /bundle discounts apply at checkout to eligible items from this seller/i.test(text);
+  }
+  function withBannerOffers(rows,scripts,source) {
     const bannerOffer=getBannerOffer(scripts);
-    return bannerOffer ? rows.map(row=>({...row,bannerOffer})) : rows;
+    return bannerOffer ? rows.map(row=>({...row,bannerOffer:{...bannerOffer,...(sellerWideBundleOffer(source)?{sellerWide:true}:{})}})) : rows;
   }
   function offerSubtotal(row,offer) {
     if(offer?.free) {
@@ -471,9 +475,9 @@ globalThis.EbayVariants = (() => {
     });
   }
   const spoolEstimates = new WeakMap();
-  function spoolEstimate(row) {
+  function spoolEstimate(row,{ignoreSellerWideStock=false}={}) {
     const cached = spoolEstimates.get(row);
-    if (cached && cached.title === row.title && cached.base === row.amount && cached.postage === row.postage && cached.total === row.total && cached.currency===row.currency && cached.approximate===row.approximate && cached.totalApproximate===row.totalApproximate && cached.postageApproximate===row.postageApproximate && cached.availableQuantity===row.availableQuantity && cached.availableQuantityIsLowerBound===row.availableQuantityIsLowerBound && cached.outOfStock===row.outOfStock && cached.coupon === row.coupon && cached.volumePricing === row.volumePricing && cached.volumePricingTiers===row.volumePricingTiers && cached.bannerOffer === row.bannerOffer) return cached.estimate;
+    if (cached && cached.ignoreSellerWideStock===ignoreSellerWideStock && cached.title === row.title && cached.base === row.amount && cached.postage === row.postage && cached.total === row.total && cached.currency===row.currency && cached.approximate===row.approximate && cached.totalApproximate===row.totalApproximate && cached.postageApproximate===row.postageApproximate && cached.availableQuantity===row.availableQuantity && cached.availableQuantityIsLowerBound===row.availableQuantityIsLowerBound && cached.outOfStock===row.outOfStock && cached.coupon === row.coupon && cached.volumePricing === row.volumePricing && cached.volumePricingTiers===row.volumePricingTiers && cached.bannerOffer === row.bannerOffer) return cached.estimate;
     const title = String(row.title || '').normalize('NFKC');
     const availableQuantity=row.outOfStock===true?0:integerQuantity(row.availableQuantity);
     const stockKnown=availableQuantity!==undefined;
@@ -504,19 +508,20 @@ globalThis.EbayVariants = (() => {
     let offer = offers.length === 1 ? offers[0] : null;
     if(offer&&!quantityAllowed(offer.spools)){offer=null;stockCapped=true;}
     const banner=row.bannerOffer;
+    const sellerWideStockUnknown=!!banner?.sellerWide&&!stockKnown&&row.outOfStock!==true&&!ignoreSellerWideStock;
     if(banner&&Number.isSafeInteger(banner.spools)&&banner.spools>1&&banner.free>0&&(!banner.currency||banner.currency===row.currency)) {
-      if(quantityAllowed(banner.spools)) offer={...banner,description:`Buy ${banner.pay} Get ${banner.free} Free`,
+      if(!sellerWideStockUnknown&&quantityAllowed(banner.spools)) offer={...banner,description:`Buy ${banner.pay} Get ${banner.free} Free`,
         formula:`(item price × ${banner.spools} − free-item saving${banner.maxSaving!==undefined ? ` capped at ${formatCurrency(banner.maxSaving,banner.currency)}` : ''} + postage) ÷ ${banner.spools}`};
-      else stockCapped=true;
+      else if(!sellerWideStockUnknown) stockCapped=true;
     }
     if(banner?.tiers?.length) {
       const validTiers=banner.tiers.filter(tier=>Number.isSafeInteger(tier.quantity)&&tier.quantity>1&&tier.percent>0&&tier.percent<100);
-      const candidates=validTiers.filter(tier=>quantityAllowed(tier.quantity))
+      const candidates=validTiers.filter(tier=>!sellerWideStockUnknown&&quantityAllowed(tier.quantity))
         .map(tier=>({source:'banner',factor:1-tier.percent/100,spools:tier.quantity,percent:tier.percent,
           ...(banner.termsUrl?{termsUrl:banner.termsUrl}:{}),
           description:`Buy ${tier.quantity} Save ${tier.percent}%`,
           formula:`(item price × ${tier.quantity} × (1 − ${tier.percent}%) + postage) ÷ ${tier.quantity}`}));
-      if(candidates.length<validTiers.length) stockCapped=true;
+      if(candidates.length<validTiers.length&&!sellerWideStockUnknown) stockCapped=true;
       const unitCost=candidate=>{
         const subtotal=offerSubtotal(row,candidate);
         return (subtotal-couponSaving(applicableCoupon(row),subtotal)+(Number.isFinite(row.postage)?row.postage:0))/candidate.spools;
@@ -555,9 +560,10 @@ globalThis.EbayVariants = (() => {
     const orderTotal=typeof orderBase==='number'&&Number.isFinite(orderBase)?Math.round(orderBase*100)/100:undefined;
     const estimate = {amount, recognised, offer, coupon,shippingUnknown:recognised ? !hasPostage : !hasTotal,
       orderQuantity,orderTotal,orderTotalApproximate:row.totalApproximate||row.approximate||row.postageApproximate,
-      stockCapped,stockUnknown:!!offer&&!stockKnown&&row.outOfStock!==true,
+      stockCapped,stockUnknown:(!!offer&&!stockKnown&&row.outOfStock!==true)||sellerWideStockUnknown,
+      stockOfferBlocked:sellerWideStockUnknown,
       availableQuantity,availableQuantityIsLowerBound:!!row.availableQuantityIsLowerBound};
-    spoolEstimates.set(row,{title:row.title,base:row.amount,postage:row.postage,total:row.total,currency:row.currency,approximate:row.approximate,totalApproximate:row.totalApproximate,postageApproximate:row.postageApproximate,availableQuantity:row.availableQuantity,availableQuantityIsLowerBound:row.availableQuantityIsLowerBound,outOfStock:row.outOfStock,coupon:row.coupon,volumePricing:row.volumePricing,volumePricingTiers:row.volumePricingTiers,bannerOffer:row.bannerOffer,estimate});
+    spoolEstimates.set(row,{ignoreSellerWideStock,title:row.title,base:row.amount,postage:row.postage,total:row.total,currency:row.currency,approximate:row.approximate,totalApproximate:row.totalApproximate,postageApproximate:row.postageApproximate,availableQuantity:row.availableQuantity,availableQuantityIsLowerBound:row.availableQuantityIsLowerBound,outOfStock:row.outOfStock,coupon:row.coupon,volumePricing:row.volumePricing,volumePricingTiers:row.volumePricingTiers,bannerOffer:row.bannerOffer,estimate});
     return estimate;
   }
   function spoolTooltip(row, estimate) {
@@ -570,7 +576,9 @@ globalThis.EbayVariants = (() => {
     const stockNote=estimate.stockCapped?estimate.availableQuantityIsLowerBound
       ? `\nStock check: eBay indicates more than ${estimate.availableQuantity-1} available for this variant. Higher tiers than the confirmed minimum were not applied.`
       : `\nStock check: ${estimate.availableQuantity} available for this variant; offers requiring more items were not applied.`:'';
-    const stockUnknownNote=estimate.stockUnknown?'\nStock check: eBay did not expose an exact available quantity for this variant, so the offer quantity could not be verified.':'';
+    const stockUnknownNote=estimate.stockOfferBlocked
+      ? '\nStock check: this seller-wide offer was not applied because eBay did not expose an exact available quantity for this variant.'
+      : estimate.stockUnknown?'\nStock check: eBay did not expose an exact available quantity for this variant, so the offer quantity could not be verified.':'';
     return `Experimental estimate — check the offer, required quantity, eligibility, spool size and delivery manually before buying.\n${estimate.coupon && !estimate.offer ? 'One item at the regular price before coupon.' : calculation}\nEstimated minimum order spend: ${orderText} for ${estimate.orderQuantity} ${estimate.offer?.identical?'identical items':'items'}.${estimate.shippingUnknown?' Postage is unknown and excluded.':''}${stockNote}${stockUnknownNote}${offerNote}${couponNote}\nRecognised postage is added once after discounts, then divided across the offer quantity. Delivery charges for a multi-item order may differ.`;
   }
 
@@ -590,9 +598,9 @@ globalThis.EbayVariants = (() => {
   }
   function displaySpool(row, format) {
     const estimate = spoolEstimate(row);
-    if (!estimate.recognised) return displayTotal(row,format);
+    if (!estimate.recognised) return displayTotal(row,format)+(estimate.stockOfferBlocked?' ⚠':'');
     return format({...row,amount:estimate.amount,approximate:row.totalApproximate || row.approximate}) +
-      ((estimate.shippingUnknown||estimate.stockUnknown&&estimate.offer?.identical) && typeof estimate.amount === 'number' ? ' ⚠' : '');
+      ((estimate.shippingUnknown||estimate.stockUnknown&&(estimate.offer?.identical||estimate.stockOfferBlocked)) && typeof estimate.amount === 'number' ? ' ⚠' : '');
   }
   const spoolSortRows = new WeakMap();
   function compareSpool(a,b,ascending) {
@@ -620,7 +628,7 @@ globalThis.EbayVariants = (() => {
       Number.isFinite(row.amount) && row.amount >= 0);
     if (!available.length || new Set(available.map(row => row.currency)).size !== 1) return null;
     const amount = available.reduce((sum,row) => sum + row.amount,0) / available.length;
-    const estimates = available.map(row => ({row,estimate:spoolEstimate(row)}));
+    const estimates = available.map(row => ({row,estimate:spoolEstimate(row,{ignoreSellerWideStock:true})}));
     const first = estimates[0].estimate;
     const offer = first.offer;
     const compatible = offer && estimates.every(({estimate:e}) => e.offer &&

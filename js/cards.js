@@ -476,7 +476,7 @@ globalThis.EbayCards = (() => {
     const coupon=EbayVariants.totalEstimate(row).coupon;if(coupon)field(coupon.source==='subtitle' ? 'Advertised coupon' : 'Coupon',`−${EbayVariants.couponLabel(coupon)}`,EbayVariants.priceTooltip(row));
     const bulkEstimate=EbayVariants.spoolEstimate(row),bulkTooltip=EbayVariants.spoolTooltip(row,bulkEstimate);
     const itemBulkPrice=EbayVariants.displaySpool(row,format);
-    const orderPrice=Number.isFinite(bulkEstimate.orderTotal)?format({amount:bulkEstimate.orderTotal,currency:row.currency,approximate:bulkEstimate.orderTotalApproximate})+(bulkEstimate.shippingUnknown||bulkEstimate.stockUnknown&&bulkEstimate.offer?.identical?' ⚠':''):'Unknown';
+    const orderPrice=Number.isFinite(bulkEstimate.orderTotal)?format({amount:bulkEstimate.orderTotal,currency:row.currency,approximate:bulkEstimate.orderTotalApproximate})+(bulkEstimate.shippingUnknown||bulkEstimate.stockUnknown&&(bulkEstimate.offer?.identical||bulkEstimate.stockOfferBlocked)?' ⚠':''):'Unknown';
     const perSpoolPrice=Number.isFinite(bulkEstimate.amount)?format({amount:bulkEstimate.amount,currency:row.currency,approximate:row.approximate}):'Unknown';
     item.dataset.spoolItemSummary=`Minimum order: ${bulkEstimate.orderQuantity||1} items · ${orderPrice} total`;
     item.dataset.spoolOrderSummary=`Minimum order: ${bulkEstimate.orderQuantity||1} spools · ${perSpoolPrice} per spool`;

@@ -95,6 +95,26 @@ test('stock-limited percentage tiers use the best quantity the variant can satis
   assert.match(api.spoolTooltip(rowWithStock,estimate),/offers requiring more items were not applied/);
 });
 
+test('seller-wide bundle tiers are skipped unless this variant has a confirmed stock count',()=>{
+  const message='10% off 2 · 15% off 3 · 20% off 4 or more items';
+  const sellerTerms='Bundle discounts apply at checkout to eligible items from this seller.';
+  const unknown=api.withBannerOffers([row(10)],banner(message),sellerTerms)[0];
+  const unknownEstimate=api.spoolEstimate(unknown);
+  assert.equal(unknownEstimate.offer,null);assert.equal(unknownEstimate.orderQuantity,1);
+  assert.equal(unknownEstimate.stockOfferBlocked,true);
+  assert.match(api.spoolTooltip(unknown,unknownEstimate),/seller-wide offer was not applied/);
+  assert.equal(api.matchingAverage([unknown]).offer.quantity,4,'mixed bulk keeps its existing conditional seller-offer estimate');
+
+  const three=api.withBannerOffers([row(10,{availableQuantity:3})],banner(message),sellerTerms)[0];
+  const threeEstimate=api.spoolEstimate(three);
+  assert.equal(threeEstimate.offer.spools,3);assert.equal(threeEstimate.offer.percent,15);
+
+  const one=api.withBannerOffers([row(10,{availableQuantity:1})],banner(message),sellerTerms)[0];
+  const oneEstimate=api.spoolEstimate(one);
+  assert.equal(oneEstimate.offer,null);assert.equal(oneEstimate.orderQuantity,1);
+  assert.equal(oneEstimate.stockCapped,true);
+});
+
 test('unknown stock does not discard a valid bulk offer',()=>{
   const item=row(10,{title:'Filament Buy 4 Pay 3'});
   const estimate=api.spoolEstimate(item);
