@@ -438,13 +438,13 @@ globalThis.EbayVariants = (() => {
     try {const url=new URL(model.offerUrl?.action?.URL);if(/^https:\/\/(?:www\.)?ebay\.(?:co\.uk|com)$/.test(url.origin)) termsUrl=url.href;}catch{}
     return {pay,free,spools,factor:pay/spools,...(code?{code}:{}),...(cap?{maxSaving,currency:promotionCurrency(cap[1])}:{}),...(termsUrl?{termsUrl}:{}),source:'banner'};
   }
-  function sellerWideBundleOffer(source) {
-    const text=typeof source==='string'?promotionText(source):promotionText(source?.body?.textContent||source?.documentElement?.textContent||'');
-    return /bundle discounts apply at checkout to eligible items from this seller/i.test(text);
-  }
   function withBannerOffers(rows,scripts,source) {
     const bannerOffer=getBannerOffer(scripts);
-    return bannerOffer ? rows.map(row=>({...row,bannerOffer:{...bannerOffer,...(sellerWideBundleOffer(source)?{sellerWide:true}:{})}})) : rows;
+    // SME_BANNER is eBay's seller multi-buy module. The explanatory text that
+    // says the offer spans eligible seller items is sometimes rendered only in
+    // the page DOM and absent from fetched search-scan HTML. Treat the module as
+    // seller-wide whenever we process a real page/source, so both paths agree.
+    return bannerOffer ? rows.map(row=>({...row,bannerOffer:{...bannerOffer,...(source!==undefined&&source!==null?{sellerWide:true}:{})}})) : rows;
   }
   function offerSubtotal(row,offer) {
     if(offer?.free) {

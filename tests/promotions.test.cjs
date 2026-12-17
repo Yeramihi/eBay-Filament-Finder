@@ -105,6 +105,9 @@ test('seller-wide bundle tiers are skipped unless this variant has a confirmed s
   assert.match(api.spoolTooltip(unknown,unknownEstimate),/seller-wide offer was not applied/);
   assert.equal(api.matchingAverage([unknown]).offer.quantity,4,'mixed bulk keeps its existing conditional seller-offer estimate');
 
+  const fetchedHtml=api.withBannerOffers([row(10)],banner(message),'<script>"SME_BANNER":{"_type":"SMEBannerModule"}</script>')[0];
+  assert.equal(api.spoolEstimate(fetchedHtml).offer,null,'scan HTML is seller-wide even without the rendered explanatory text');
+
   const three=api.withBannerOffers([row(10,{availableQuantity:3})],banner(message),sellerTerms)[0];
   const threeEstimate=api.spoolEstimate(three);
   assert.equal(threeEstimate.offer.spools,3);assert.equal(threeEstimate.offer.percent,15);
