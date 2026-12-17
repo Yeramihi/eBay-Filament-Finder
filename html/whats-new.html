@@ -17,47 +17,38 @@
   <section class="hero">
     <div>
       <p class="eyebrow">WHAT’S NEW IN VERSION 1.6</p>
-      <h1>Find the right filament.<br><span>Filter with more control.</span></h1>
-<p><strong>New in 1.6:</strong> changes to cache lifetime also update existing cached results in open tabs, including during scans, using the original retrieval time. Also, compact Tiles show listing/variant names and only the selected sort value, with a small ⓘ for the remaining details and Share deal aligned right in the action row. Also, use Share deal on a result or variant to edit a prepared message, copy its variant link or open a social sharing interface. WhatsApp and Telegram carry the message directly. Facebook, Reddit, Snapchat and Instagram copy the full message and link before opening, ready to paste; Reddit also receives the text for its composer. You finish posting on the chosen platform. Also, search the User Guide, follow the highlighted navigation while scrolling, and try the practical cheapest-filament walkthrough. On eBay, click <strong>Tutorial</strong> in the finder for a guided overlay with highlighted controls, Next, Back and Exit.</p>
-      <p class="intro">Smarter search, automatic scanning, clearer result groups and faster access to your favourite view. This release brings together the latest filtering, scanning and browsing improvements.</p>
+      <h1>Know the spend.<br><span>Choose the right variant.</span></h1>
+      <p class="intro">Version 1.6 adds bulk sorting by qualifying spend, caps regular bulk offers by the selected variant’s known stock, and keeps the extension in sync with eBay’s live variant selection.</p>
+      <p>It also introduces Share deal and a searchable guide with an interactive tutorial. The experimental Gemini Nano analysis and per-kilogram options are not part of this release.</p>
       <a class="jump-link" href="#changes">Explore the changes →</a><p><a href="guide.html">Read the complete 1.6 user guide →</a></p>
     </div>
-    <aside class="search-example" aria-label="Search examples">
-      <span class="eyebrow">SEARCH YOUR WAY</span>
-      <h2>Choose. Combine. Exclude.</h2>
+    <aside class="search-example" aria-label="Bulk sorting examples">
+      <span class="eyebrow">TWO WAYS TO COMPARE</span>
+      <h2>Choose what matters to you.</h2>
       <dl>
-        <dt><code>(white ASA) OR (black PETG)</code></dt><dd>Find either combination.</dd>
-        <dt><code>PLA NOT (silk OR matte)</code></dt><dd>Exclude finishes you don’t want.</dd>
-        <dt><code>"carbon fibre"</code></dt><dd>Keep words together as a phrase.</dd>
-        <dt><code>gr%</code></dt><dd>Match words such as green; % needs at least one character.</dd>
+        <dt><code>Bulk: item price</code></dt><dd>£8 each · minimum order 4 · £32 total</dd>
+        <dt><code>Bulk: minimum spend required</code></dt><dd>£7 each · minimum order 10 · £70 total</dd>
       </dl>
-      <p class="example-note">Matching ignores case. Grey/gray, fibre/fiber and common singular/plural forms are treated alike.</p>
+      <p class="example-note">The lower unit price can require a higher total spend. Use the sort that matches your budget.</p>
     </aside>
   </section>
-  <section class="performance-feature" aria-labelledby="search-heading">
-    <p class="eyebrow">SMARTER SEARCH</p>
-    <h2 id="search-heading">Words, phrases and logic that work together.</h2>
-    <p>Search variants by default. Add the optional <strong>listing title search</strong> when you need it; the two fields always combine with AND.</p>
-    <div class="performance-steps">
-      <article><strong>Build precise queries</strong><p>Use AND, OR, NOT or !, brackets and double quotation marks. Spaces mean AND. OR groups first: <code>PLA OR PETG silk</code> means <code>(PLA OR PETG) AND silk</code>.</p></article>
-      <article><strong>See the grouping</strong><p>Automatic brackets provide feedback while typing and pasting. You can edit the brackets yourself. Invalid queries show a red explanation after Enter or Apply filters, while the last valid filters stay active.</p></article>
-      <article><strong>Match naturally</strong><p>Plain searches match whole words: GR does not match green. Use % for partial matches. Hyphens, Unicode dashes and spaces compare alike, with selected British/American spellings and singular/plural equivalents.</p></article>
-    </div>
-    <p class="performance-limit">Each search field accepts up to 512 characters. Wildcard matching uses a bounded algorithm to avoid runaway regular-expression backtracking. The × button clears the input; apply the filters again to update the results. The ? button gives a short reminder of supported syntax.</p>
-  </section>
   <section class="changes" id="changes">
-    <div class="section-heading"><p class="eyebrow">YOUR WORKFLOW, IMPROVED</p><h2>Less clutter. More useful results.</h2></div>
+    <div class="section-heading"><p class="eyebrow">NEW AND UPDATED IN 1.6</p><h2>All changes in this version</h2></div>
     <div class="feature-grid">
-      <article class="feature"><span class="feature-number">01 / AUTOMATIC SCAN</span><h3>Start finding without pressing Scan.</h3><p><strong>Automatic scan is on by default.</strong> It starts when the existing detector finds filament in search-result titles, checks new listings and revisits entries outside your cache retention period. Fresh cached listings are reused.</p><p>Change it in Settings. Stop or <kbd>Escape</kbd> pauses the work until you click Scan again. Background, Visible tabs and Mixed scanning remain available.</p></article>
-      <article class="feature"><span class="feature-number">02 / RELEVANT LISTINGS</span><h3>Keep phone cases out of the cache.</h3><p>Automatic scans require the whole word <strong>filament</strong> in the listing title or description, including eBay’s separate description frame. Unrelated listings are skipped without stopping the queue.</p><p>On an unrelated listing page, the finder starts collapsed and does not save its data automatically. Opening the panel yourself explicitly allows that listing to be cached.</p></article>
-      <article class="feature"><span class="feature-number">03 / RESULT GROUPS</span><h3>Know what kind of result you found.</h3><p><strong>Results</strong> now shows a matching-entry count. Bidding listings have their own <strong>Auctions</strong> category, collapsed by default, and are labelled as current bids.</p><p><strong>Not recognised types</strong> sits immediately below Results. It contains listings without variant choices whose titles name multiple recognised material families: PLA, PETG, ASA, ABS, nylon/PA or TPU. Finishes and repeated names do not count as extra families.</p></article>
-      <article class="feature"><span class="feature-number">04 / QUICK VIEW</span><h3>List. Tiles. Photos.</h3><p>The small <strong>View</strong> button above the input cycles through List → Tiles → Photos. Each change updates the matching saved preference in Settings, independently for search results and listing pages.</p><p>Empty-result messages now span the full panel width in photo view instead of squeezing into one photo slot.</p></article>
-      <article class="feature"><span class="feature-number">05 / CACHE CONTROL</span><h3>Remove a saved listing from its own page.</h3><p>A new <strong>Remove from cache</strong> button on listing pages lets you delete their saved data directly. The current page will not immediately save it again automatically.</p><p>Manually included listings remain eligible for cache reuse, even if their title and description do not mention filament.</p></article>
-      <article class="feature"><span class="feature-number">06 / PROMOTION ESTIMATES</span><h3>Recognise percentage multi-buy banners.</h3><p>Quantity offers such as <strong>10% off 2 · 15% off 3 · 20% off 4 or more items</strong> are now recognised. The finder selects one applicable tier for the bulk estimate instead of leaving the regular unit price unchanged.</p><p>Recognised postage is included in the calculation. Purchase quantities and offer terms remain visible so you can check eligibility before buying.</p></article>
+      <article class="feature"><span class="feature-number">01 / STOCK-AWARE BULK</span><h3>Respect the selected variant’s stock.</h3><p>Regular bulk estimates use the available quantity for that exact variant when eBay supplies it. An offer requiring more units than are in stock is removed; the next eligible tier or regular item price is used. For example, four available spools cannot qualify for a buy-three-get-five-free offer.</p><p>Stock is never borrowed from another variant or listing. Seller-wide offers requiring a quantity are not applied when the selected variant’s exact stock is unknown. Cached stock may be outdated.</p></article>
+      <article class="feature"><span class="feature-number">02 / TWO BULK SORTS</span><h3>Compare per-item cost or minimum spend.</h3><p><strong>Bulk: item price</strong> sorts by the estimated price per item at its qualifying offer quantity. <strong>Bulk: minimum spend required</strong> sorts by the total order cost needed to qualify.</p><p>Bulk tiles show the minimum quantity and the relevant total or per-item amount. These sorts can rank offers differently when a lower unit price requires more items.</p></article>
+      <article class="feature"><span class="feature-number">03 / SORT CONTROLS</span><h3>Set the sort and direction separately.</h3><p>The filter dropdown contains the sort type. Separate flat ↑ and ↓ buttons set ascending or descending order. The active direction is visible and sort choices remain independently saved for search and listing pages.</p></article>
+      <article class="feature"><span class="feature-number">04 / LIVE VARIANT SELECTION</span><h3>Keep the selected tile in view.</h3><p>On a listing page the selected option is highlighted and scrolled into view on load. When you change the selection on eBay, the extension follows it even if eBay updates only the URL without reloading the page.</p><p>Click anywhere on a variant tile to select that option on eBay. Links and controls such as ⓘ and Share deal remain independent.</p></article>
+      <article class="feature"><span class="feature-number">05 / SHARE DEAL</span><h3>Prepare a deal message for sharing.</h3><p>Share deal is available on individual results and variants. Edit the prepared message, copy the clean listing/variant link, or use platform-specific share and copy actions for Facebook, Reddit, Snapchat, WhatsApp, Telegram and Instagram.</p><p>Sharing does not post for you. You review and finish on the chosen platform.</p></article>
+      <article class="feature"><span class="feature-number">06 / COMPACT TILES</span><h3>See the selected sort value first.</h3><p>Tiles show listing or variant identity and the value for the current sort. Use ⓘ to open the remaining price, offer, stock and cache details. Share deal is placed in the common action row.</p></article>
+      <article class="feature"><span class="feature-number">07 / CACHE LIFETIME</span><h3>Apply retention changes to open results.</h3><p>Changing maximum cache age also updates already-open search results, including during scans. Entries keep their original retrieval timestamps; changing the setting does not make old data look fresh.</p></article>
+      <article class="feature"><span class="feature-number">08 / GUIDE AND TUTORIAL</span><h3>Find instructions and try the workflow.</h3><p>The guide now has text search and navigation that follows the current section, plus a practical cheapest-filament walkthrough. The interactive Tutorial highlights controls on eBay search and listing pages.</p></article>
+      <article class="feature"><span class="feature-number">09 / SEARCH DISCOVERY</span><h3>Support current eBay result cards.</h3><p>Search discovery recognises updated eBay organic card layouts while continuing to exclude sponsored and recommendation cards from scan candidates.</p></article>
+      <article class="feature"><span class="feature-number">10 / ITEM-LEVEL PRICING</span><h3>No AI attribute or weight estimates.</h3><p>Version 1.6 has no Gemini Nano product analysis or price-per-kilogram sorting. It does not infer spool weights. Item prices, quantity offers, coupons, postage and sorting use deterministic calculations.</p><p>Mixed bulk average compares matching variants from one listing; it is not limited to the stock of one selected variant and is not a combined basket quote.</p></article>
     </div>
   </section>
-  <section class="estimate-note" aria-labelledby="estimate-heading"><span class="note-symbol" aria-hidden="true">ⓘ</span><div><h2 id="estimate-heading">Bulk prices remain experimental estimates.</h2><p>Check the final basket price, seller terms, required quantity, spool size and delivery before purchasing. Auction prices are current bids and can change. Prices and stock loaded from the cache are saved data, not live quotes.</p></div></section>
+  <section class="estimate-note" aria-labelledby="estimate-heading"><span class="note-symbol" aria-hidden="true">ⓘ</span><div><h2 id="estimate-heading">Check the listing before you buy.</h2><p>Offer terms, stock, coupon eligibility, pack contents, postage and checkout totals can change or differ from the estimate. Stock-aware calculations use the quantity eBay exposed when the listing was read; cached values are not live quotes. The finder does not calculate price per kilogram or identify product weight.</p></div></section>
 </main>
-<footer class="wrap"><span>eBay Filament finder · Version 1.6</span><span>Smarter filtering · Automatic scanning · Clearer results</span></footer>
+<footer class="wrap"><span>eBay Filament finder · Version 1.6</span><span>Stock-aware bulk · Minimum-spend sorting · Live variant selection</span></footer>
 </body>
 </html>

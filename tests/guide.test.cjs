@@ -56,11 +56,18 @@ test('all bundled page titles and release documentation match the manifest versi
     const html=fs.readFileSync(`${__dirname}/../html/${page}.html`,'utf8');
     assert.ok(html.includes(`Version ${version}`) || html.includes(`VERSION ${version}`));
     assert.ok(!/version 1\.4|VERSION 1\.4|USER GUIDE · 1\.4/i.test(html));
-    for(const term of ['Automatic scan','Auctions','Not recognised types','512','View','Remove from cache']) assert.ok(html.includes(term),`${page}: ${term}`);
+    if(page==='guide')for(const term of ['Automatic scan','Auctions','Not recognised types','512','View','Remove from cache']) assert.ok(html.includes(term),`${page}: ${term}`);
   }
   const guide=fs.readFileSync(`${__dirname}/../html/guide.html`,'utf8');
   assert.ok(!guide.includes('There is no initial automatic scan'));
   assert.ok(!guide.includes('Matching ignores case and uses text fragments'));
+});
+
+test('version 1.6 documentation explains stock-capped bulk and live variant selection',()=>{
+  const guide=fs.readFileSync(`${__dirname}/../html/guide.html`,'utf8');
+  const release=fs.readFileSync(`${__dirname}/../html/whats-new.html`,'utf8');
+  for(const text of ['known stock count caps','same variant','Click anywhere on a variant tile','Mixed bulk average is a comparison','does not infer product weight'])assert.ok(guide.includes(text),text);
+  for(const text of ['STOCK-AWARE BULK','Bulk: minimum spend required','Click anywhere on a variant tile','Gemini Nano product analysis','price-per-kilogram sorting'])assert.ok(release.includes(text),text);
 });
 
 test('guide search handles collapsed content, literal input, clearing and current-section navigation',()=>{

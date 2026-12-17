@@ -10,6 +10,7 @@
 <h2>Your first search</h2>
 <ol><li>Search on eBay normally. A case-insensitive, whole-word <strong>filament</strong> match in a listing title opens the finder. Other searches start collapsed. Click the side rail whenever you want to open it.</li><li>Saved, unexpired data for the visible listings loads automatically. Enable <strong>Always show all cached data</strong> in Settings to use your wider marketplace collection.</li><li><strong>Automatic scan is on by default.</strong> On search pages with filament titles, it retrieves uncached or expired listings. You can disable it in Settings, or use Scan to start/resume manually. Your eBay search text is <strong>not copied into the filters</strong>.</li><li>Enter a query such as <code>yellow PLA silk</code> in Variant, then click <strong>Apply filters</strong> or press Enter. Add the optional listing title search for brands or title text. Both fields must match.</li><li>Choose a sort order and use <strong>View</strong> to switch List → Tiles → Photos. Open ⓘ to inspect details or open a result to visit its listing.</li></ol>
 <div class="note">Stop or Escape pauses automatic processing until you click Scan again. Automatic scans only retain listings with the whole word filament in the listing title or description. Manually opening a collapsed listing panel explicitly allows its data to be saved.</div>
+<p>On a listing page, the currently selected eBay option is highlighted and brought into view on initial load and when it changes. The highlight follows changes made on eBay itself, including option changes that update the URL without reloading. Click anywhere on a variant tile to select it on eBay; the title link and tile buttons remain usable for their own actions.</p>
 <p class="note">The screenshots below are real extension captures from 12 November 2026. They illustrate existing views and calculations; some controls and labels predate this release. The text describes version 1.6.</p>
 <figure class="narrow-shot"><a href="../images/guide/search-tiles.jpg" target="_blank" rel="noopener noreferrer"><img src="../images/guide/search-tiles.jpg" alt="Search results in Tiles view, with filters, navigation, cached ages and listing actions." loading="lazy"></a><figcaption>Search results in Tiles view, with filters, navigation, cached ages and listing actions. Click to open the complete screenshot.</figcaption>
 </figure>
@@ -173,13 +174,14 @@
 </article>
 <article><h3>Bulk purchase prices</h3>
 <p><strong>Bulk: item price</strong> sorts by the estimated cost per listed item at the recognised offer quantity. <strong>Bulk: minimum spend required</strong> sorts by the full estimated order total needed to qualify. Both apply one supported quantity offer, then an applicable recognised coupon, then known postage. Tiles show the required quantity and minimum spend; minimum spend is approximate when postage is unknown.</p>
+<p>For regular bulk calculations on an individual variant, a known stock count caps the qualifying quantity. An offer is used only when that same variant has enough available stock; if it does not qualify for an offer, the estimate falls back to the best lower eligible tier or the regular price. Unknown stock is shown as unverified and cannot be used to establish a stock limit. Cached stock may be out of date.</p>
 <p>These sorts can rank the same two offers differently: an offer costing £8 per item with a four-item minimum needs £32, while £7 per item with a ten-item minimum needs £70. Choose the first sort to compare unit cost, or the second to compare the total spend needed to qualify.</p>
 </article>
 <article><h3>Mixed bulk average</h3>
 <p>The average calculated purchase estimate across the <strong>matching, in-stock variants of this one listing</strong>. It includes recognised discounts, coupons, saving caps and known postage. Its tile subline shows the minimum-spend range for one qualifying variant; it is not a combined basket quote.</p>
 </article>
 </div>
-<div class="note">A listed item can be a multipack or a different weight. These figures are not guaranteed per-kilogram or per-spool prices. Check weight, pack size, diameter, quantity and the final checkout total.</div>
+<div class="note">The finder compares item prices and does not infer product weight or calculate price per kilogram. A listed item can be a multipack or a different weight, so check weight, pack size, diameter, quantity and the final checkout total yourself.</div>
 <h3>Real coupon example</h3>
 <p>The captured ELEGOO listing has an ASA Blue item price of £15.40, free recognised postage and 20% off capped at £75 per order. The estimate for one item is <code>£15.40 − min(£3.08, £75) + £0 = £12.32</code>. Other matching colours have different prices, so their listing’s mixed average can differ.</p>
 <figure class="narrow-shot"><a href="../images/guide/photo-details.jpg" target="_blank" rel="noopener noreferrer"><img src="../images/guide/photo-details.jpg" alt="Real ELEGOO ASA Blue result: individual and bulk £12.32; matching average £12.54; 20% coupon with £75 maximum saving." loading="lazy"></a><figcaption>Real ELEGOO ASA Blue result: individual and bulk £12.32; matching average £12.54; 20% coupon with £75 maximum saving. Click to open the complete screenshot.</figcaption>
@@ -203,7 +205,7 @@
 <p>Supported structured eBay promotion banners can carry a required code, saving cap, quantity and terms link. Listing subtitle codes are labelled <strong>advertised/conditional</strong>. Duplicate title/banner promotions are not applied twice. A code-required quantity banner is not combined with a second coupon code. Unreadable caps or incompatible cap currencies are not silently treated as unlimited discounts.</p>
 <p>Minimum spend, expiry, account eligibility, variant eligibility and combining offers may still require checking on eBay. The finder does not apply or test a code at checkout.</p>
 <h3>Mixed bulk average is a comparison, not a basket quote</h3>
-<p>Each matching, in-stock, priced variant counts once; stock quantities are ignored. Rows with unknown prices are excluded. A shared currency is required.</p>
+<p>Each matching, in-stock, priced variant counts once. Rows with unknown prices are excluded. A shared currency is required. Mixed bulk average is a comparison across variant offers and is not limited to the available quantity of one selected variant.</p>
 <p>With a consistent recognised quantity offer, the average uses per-item offer estimates with coupon caps and known postage. Its tooltip also shows cheapest and most expensive required-quantity selections, each assuming all items have that one variant’s price. If identical items are required, mixing variants is not assumed.</p>
 <p>Without a shared offer, the finder averages each variant’s own calculated bulk-purchase estimate, including coupons even when there is no quantity discount. Different variants can use different requirements. This is not a quote for buying one of every variant in a single combined basket.</p>
 <h3>Every other field and symbol</h3>
@@ -416,6 +418,6 @@
 <details><summary>New controls do not appear after an unpacked update.</summary><p>Reload the extension on Chrome’s Extensions page, then refresh the eBay tab. Old content scripts can remain until the page is refreshed. If you see a reconnect message, refresh that page.</p>
 </details>
 </section>
-<footer>eBay Filament finder · Version 1.6 · Guide updated 29 November 2026. Interface screenshots captured 12 November 2026.<br>Real extension-rendered listing examples, not mockups. Cached ages, prices, offers and stock are examples from the capture and may change.</footer>
+<footer>eBay Filament finder · Version 1.6 · Guide updated 17 December 2026. Interface screenshots captured 12 November 2026.<br>Real extension-rendered listing examples, not mockups. Cached ages, prices, offers and stock are examples from the capture and may change.</footer>
 </main></div>
 </body></html>

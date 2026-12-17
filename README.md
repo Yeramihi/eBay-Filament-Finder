@@ -2,7 +2,7 @@
 
 Chrome extension for finding filament variants and comparing listing prices on eBay UK and US.
 
-Version 1.6 is developed on `work/1.6`, based on the complete 1.5.5 release. It adds guide search, navigation highlighting, a practical buying walkthrough and an interactive Tutorial on eBay search and listing pages. Each result or variant also has Share deal, with an editable message, a clean variant link and platform sharing links. Version 1.5.5 remains the released baseline on `main`.
+Version 1.6 is developed on `work/1.6`, based on the complete 1.5.5 release. It adds stock-aware regular bulk offers, a minimum-spend sort, live selected-variant highlighting and tile selection, Share deal, and an expanded searchable guide and interactive Tutorial. Experimental Gemini Nano attribute extraction and price-per-kilogram sorting were removed; all pricing and offer calculations remain deterministic and item-based. Version 1.5.5 remains the released baseline on `main`.
 
 ## Main features
 
@@ -14,9 +14,10 @@ Version 1.6 is developed on `work/1.6`, based on the complete 1.5.5 release. It 
 - Background, Visible tabs and Mixed scan modes, with manual verification recovery.
 - Automatic caching requires filament in the listing title or description. Manually opening an unrelated listing panel explicitly includes it. Listing pages also offer Remove from cache.
 - Separate Results, Not recognised types, Auctions, Hidden and Out of stock categories. Auctions start collapsed and prices are current bids.
+- On listing pages, the selected eBay variant is highlighted and scrolled into view on load and selection changes. Clicking anywhere on its tile selects the variant.
 - Compact Tiles show listing/variant names and the selected sort value; click ⓘ for all other details. Share deal sits at the right of the shared action row.
 - List, Tiles and Photos views. The View button cycles them and saves search/listing preferences independently.
-- Individual purchase, Bulk: item price, Bulk: minimum spend required and Mixed bulk average estimates, including supported coupons, caps, quantity offers and percentage-tier banners. Choose the sort type separately from its ↑ / ↓ order; bulk tiles show the qualifying quantity and estimated minimum spend.
+- Individual purchase, Bulk: item price, Bulk: minimum spend required and Mixed bulk average estimates, including supported coupons, caps, quantity offers and percentage-tier banners. Regular bulk offers are limited by known stock for that exact variant. Choose the sort type separately from its ↑ / ↓ order; bulk tiles show the qualifying quantity and estimated minimum spend.
 - Persistent marketplace-specific cache; current retention applies to existing entries using their original retrieval timestamps, including open search results. Configurable retention, per-listing actions, hidden listings, price-change notices and storage controls.
 - Batched loading and windowed rendering for large saved collections. Filters and sorting use all loaded rows.
 
@@ -30,17 +31,18 @@ The clean eBay link keeps the selected variant and drops tracking parameters. Pr
 
 - `html/guide.html`: complete 1.6 guide, search examples, controls, defaults and troubleshooting.
 - `html/whats-new.html`: 1.6 release overview.
-- `WHATS-NEW-1.5.5.txt`: plain-text release notes for submission.
+- `WHATS-NEW-1.6.txt`: plain-text release notes for submission.
+- `WHATS-NEW-1.5.5.txt`: previous release notes.
 
 The guide preserves real screenshots captured on 12 November 2026 and labels their capture date. Some controls in those images predate 1.5.5; the guide text documents the current behaviour.
 
 ## Validation
 
-Run `node --test tests/*.test.cjs`. Release checks also validate bundled page links, version labels, manifest resources and ZIP integrity.
+Run `node --test tests/*.test.cjs`. The suite checks bundled page links, version labels, manifest resources and that a generated Chrome Web Store ZIP contains runtime files without development-only controls.
 
 ## Packaging
 
-`ebay-filament-finder-1.5.5.zip` contains `manifest.json` at its root, plus runtime JavaScript, styles, HTML and images. It excludes tests, Git data, development files, store artwork and previous ZIPs. Archives are ignored by Git; release source is committed and pushed to its version branch.
+`ebay-filament-finder-1.6.zip` is built with `python3 scripts/package.py ebay-filament-finder-1.6.zip`. It contains `manifest.json` at the archive root plus runtime JavaScript, styles, HTML and images. It excludes tests, Git data, store artwork and prior archives. The packager removes marked development-only code and the unpacked development version name. Archives are ignored by Git; release source is committed and pushed to its version branch.
 
 The manifest includes access to eBay’s separate description host (`*.ebaydesc.com`) so relevance checks can read the seller’s listing description.
 

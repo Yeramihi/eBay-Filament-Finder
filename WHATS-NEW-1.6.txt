@@ -1,0 +1,24 @@
+eBay Filament finder 1.6
+
+STOCK-AWARE REGULAR BULK
+Regular bulk estimates use the available quantity of the selected variant when eBay provides it. An offer needing more items than that variant has is skipped; the best lower eligible tier or the regular item price is used. For example, four available spools cannot qualify for a buy-three-get-five-free offer. Stock is not combined across variants or listings. Seller-wide quantity offers are not applied when the selected variant's exact stock is unknown. Cached stock may be out of date.
+
+TWO BULK SORTS
+Bulk: item price sorts by the estimated price per item at the qualifying offer quantity. Bulk: minimum spend required sorts by the total order spend needed to qualify. Bulk tiles show the required quantity and the relevant total or per-item amount. Sort type and ascending/descending direction have separate controls.
+
+LIVE LISTING VARIANT SELECTION
+The selected eBay option is highlighted and scrolled into view when a listing opens. The highlight follows selection changes made on eBay, including URL changes without a page reload. Click anywhere on a variant tile to select that option. Links and tile controls keep their own actions.
+
+SHARE DEAL AND COMPACT TILES
+Share deal is available on results and variants. Edit the message, copy the clean variant link or use the available platform share/copy actions. The extension does not finish or publish the post for you. Tiles show the current sort value first; ⓘ opens the other price, offer, stock and cache details.
+
+CACHE LIFETIME
+Changing maximum saved listing age also updates already-open search results, including during scans, while keeping each entry's original retrieval timestamp.
+
+GUIDE, TUTORIAL AND SEARCH DISCOVERY
+The guide adds text search, active-section navigation and a practical buying walkthrough. The interactive Tutorial highlights controls on search and listing pages. Search discovery supports current eBay organic card layouts and excludes sponsored and recommendation cards from scan candidates.
+
+DETERMINISTIC ITEM-LEVEL PRICING
+Gemini Nano product attribute analysis and per-kilogram sorting are not included in version 1.6. The extension does not infer spool weights. Prices, quantity offers, coupons, postage and sorting use deterministic item-level calculations. Mixed bulk average compares variants within one listing and is not limited to the stock of one selected variant.
+
+Check eBay's current stock, offer terms, coupon eligibility, postage and checkout total before buying. Cached prices and stock are not live quotes; the extension does not place orders or apply coupons.
