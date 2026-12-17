@@ -36,6 +36,7 @@ globalThis.EbayShare = (() => {
     else if (!row.inStock) lines.push('Availability unknown.');
     if (Number.isFinite(row.fetchedAt) && !Number.isNaN(new Date(row.fetchedAt).getTime())) lines.push(`Data checked: ${new Date(row.fetchedAt).toISOString()}`);
     lines.push('Prices and stock may change. Check pack size, quantity, delivery and any offer conditions on eBay.');
+    lines.push('Found using eBay Filament Finder - a free Chrome extension.');
     return {url, title, text: lines.filter(Boolean).join('\n')};
   }
 

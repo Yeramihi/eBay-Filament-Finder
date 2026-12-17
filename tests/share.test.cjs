@@ -24,6 +24,7 @@ test('drafts explain conditional prices, unknown postage, stock, bulk quantity a
   const draft=api.prepare({...row,coupon:{percent:20,code:'SAVE20'},postage:undefined,total:undefined,outOfStock:true,inStock:false,fetchedAt:Date.UTC(2026,11,16)},format);
   assert.match(draft.text,/Variant: Yellow 1 kg/);assert.match(draft.text,/Individual purchase estimate: £8.00/);
   assert.match(draft.text,/Code: SAVE20/);assert.match(draft.text,/Postage unknown/);assert.match(draft.text,/Out of stock/);assert.match(draft.text,/2026-12-16T00:00:00.000Z/);
+  assert.ok(draft.text.endsWith('Found using eBay Filament Finder - a free Chrome extension.'));
   const bulk=api.prepare({...row,title:'PLA filament Buy 3 get 1 free'},format);
   assert.match(bulk.text,/Bulk estimate: .*per listed item/);assert.match(bulk.text,/Requires 4/);
   const auction=api.prepare({...row,isAuction:true},format);assert.match(auction.text,/Current bid estimate/);
