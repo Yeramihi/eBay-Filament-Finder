@@ -12,6 +12,7 @@ globalThis.EbayCards = (() => {
     .finder-button:hover:not(:disabled){background:#f1f6fc}
     .finder-button:disabled{opacity:.55;cursor:default}
     .finder-entry.selected-variant{outline:2px solid #2563eb;outline-offset:-2px;background:#eff6ff}
+    .finder-entry.selectable-variant{cursor:pointer}.finder-entry.selectable-variant:hover{background:#edf5ff;border-color:#174b83}.finder-entry.selectable-variant:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
     .finder-sort-menu{flex:none;padding:0;background:#eef2f7;border-bottom:1px solid #d7e1ed}
     .finder-sort{display:flex;align-items:center;gap:8px;padding:6px 9px;font:600 12px system-ui}
     .finder-sort select{font:12px system-ui;min-height:32px;max-width:100%;padding:5px 7px;border:1px solid #aab7c7;border-radius:5px;background:white;color:#18212f;flex:1;min-width:0}
@@ -170,6 +171,22 @@ globalThis.EbayCards = (() => {
       const wrapper=document.createElement('article');wrapper.className=card.className;
       Object.assign(wrapper.dataset,card.dataset);
       card.className='listing-content';wrapper.append(card);card=wrapper;
+      if(options.select&&!row.singleItem&&!row.outOfStock) {
+        card.classList.toggle('selectable-variant',true);
+        card.tabIndex=0;card.setAttribute('role','group');
+        card.setAttribute('aria-label',`Select variant: ${row.label||row.title||'listing'}`);
+        const select=()=>options.select(row,new URL(card.querySelector('.listing-content').href));
+        card.addEventListener('click',event=>{
+          if(event.defaultPrevented||event.button!==undefined&&event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+          // Keep links and tile actions working as their own controls.
+          if(event.target?.closest?.('a,button,input,select,summary,[data-tooltip-toggle]'))return;
+          event.preventDefault();select();
+        });
+        card.addEventListener('keydown',event=>{
+          if(event.target!==card||!['Enter',' '].includes(event.key))return;
+          event.preventDefault();select();
+        });
+      }
     }
     const share = globalThis.EbayShare?.button(row,format,options.url);
     const cacheActions=card.querySelector('.listing-cache-actions');

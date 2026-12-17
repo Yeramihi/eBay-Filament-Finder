@@ -82,6 +82,21 @@ test('images retain a placeholder until loaded and failed photos cannot retain o
   assert.match(refreshed.querySelector('.finder-image').style.backgroundImage,/icon-48/);
 });
 
+test('clicking open tile space selects its variant while tile controls remain independent',()=>{
+  const {root,api}=setup();let selected;
+  const row={url:'https://www.ebay.co.uk/itm/123',id:'456',title:'Filament',label:'PLA blue',amount:10,total:10,currency:'GBP',inStock:true};
+  const card=api.entry(row,r=>'£'+r.amount,{url:row.url,select:(item,url)=>selected={item,url}});root.append(card);
+  assert.equal(card.classList.contains('selectable-variant'),true);
+  const blankArea=card.querySelector('.finder-tile-secondary');
+  card.fire('click',{target:blankArea,button:0});
+  assert.equal(selected.item,row);assert.equal(selected.url.searchParams.get('var'),'456');
+  selected=undefined;
+  card.fire('click',{target:card.querySelector('.tile-info'),button:0});
+  assert.equal(selected,undefined,'tile information stays an independent button');
+  card.fire('keydown',{target:card,key:'Enter'});
+  assert.equal(selected.item,row,'the whole tile also supports keyboard selection');
+});
+
 test('tile summary follows sorting, including unchanged averages and identity-only sorting',()=>{
   const {root,api,variants}=setup();
   const row={url:'https://www.ebay.co.uk/itm/123',id:'456',title:'Filament buy 3 get 1 free',label:'Yellow PLA',amount:10,total:10,postage:0,currency:'GBP',inStock:true};
